@@ -1,0 +1,87 @@
+<div id="lobby" class="ui">
+ <div id="showroom"></div>
+ <div class="menuMain">
+  <section id="home" data-page aria-label="Main menu">
+   <div class="brandPlate"><div class="word"><svg aria-hidden="true" viewBox="0 0 46 32"><path d="M1 29 14 3h6L7 29zm10 0L24 3h12l7 12-7 14H20l4-7h8l3-6-3-6h-5l-9 19z"/></svg>Open<em>Beam</em></div></div>
+   <div class="tileGrid">
+    <button id="start"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" stroke="none" d="M7 4a2 2 0 0 1 3-1.72l23 14a2 2 0 0 1 0 3.44l-23 14A2 2 0 0 1 7 32Z"/></svg><strong id="actionLabel">Freeroam</strong><small id="where"></small></button>
+    <button data-tab="garage"><svg viewBox="0 0 32 32"><path d="m2 12 14-8 14 8M5 11v16h3m19-16v16h-3M9 20l2-6h10l2 6m-14 0h14l2 2v4H7v-4zM10 26v2m12-2v2m-11-5h1m8 0h1"/></svg>Garage</button>
+    <button data-tab="maps"><svg viewBox="0 0 32 32"><path d="m3 10 8-4 10 4 8-4v18l-8 4-10-4-8 4zm8-4v18m10-14v18"/></svg>Maps</button>
+    <button id="testDrive"><svg viewBox="0 0 32 32"><path d="M3 14h26v9H3zM7 23v5m18-5v5M5 23l6-9m2 9 6-9m2 9 6-9M16 8V3m-6 6L7 5m15 4 3-4"/></svg>Crash test</button>
+    <button data-tab="importer"><svg viewBox="0 0 32 32"><path d="M3 24V8a2 2 0 0 1 2-2h7l3 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm13-2v-9m-4 4 4-4 4 4"/></svg>Import</button>
+    <button id="workshop"><svg viewBox="0 0 32 32"><path d="M4 7h5m6 0h13M4 16h14m6 0h4M4 25h3m6 0h15"/><circle cx="12" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="10" cy="25" r="3"/></svg>Workshop</button>
+    <button id="watch"><svg viewBox="0 0 32 32"><path d="M3 7h26v19H3zM7 8v17m18-17v17M3 13h4m18 0h4M3 19h4m18 0h4"/><path d="m13 12 7 4.5-7 4.5z" fill="currentColor" stroke="none"/></svg>Skid demo</button>
+   </div>
+   <div class="strip">
+    <button id="restart" hidden>Restart</button>
+    <button data-tab="help">Controls</button>
+    <button data-tab="credits">Credits</button>
+    <button data-tab="settings">Options</button>
+    <button id="audioBtn" aria-label="Toggle sound" title="Toggle sound (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="muted" d="m16 10 5 5m0-5-5 5"/></svg><span id="volumeLabel"></span></button>
+   </div>
+  </section>
+  <nav class="subNav"><button data-tab="home"><svg viewBox="0 0 24 24"><path d="m10 5-7 7 7 7m-6-7h17"/></svg>Main menu</button><span id="readyText" role="status"></span></nav>
+   <section id="garage" data-page hidden>
+    <div class="tag">Garage</div><h2>Choose a car</h2>
+    <label>Vehicle<select id="carSelect"></select></label>
+    <label>Configuration<select id="specSelect"></select></label>
+    <div id="stats"><div><span>Drive</span><b id="traction"></b></div><div><span>Gears</span><b id="gears"></b></div><div><span>Mass</span><b id="kg"></b></div></div>
+    <div id="paintSet"><span>Paint</span><div id="colours"></div></div>
+    <p id="carDetail"></p>
+    <button class="go" data-tab="home">Use vehicle <b>→</b></button><button data-tab="importer" class="minor">＋ Import vehicle</button>
+   </section>
+   <section id="maps" data-page hidden>
+    <div class="tag">Location</div><h2>Choose a map</h2>
+    <div id="tracks"></div><label id="spawnRow" hidden>Start point<select id="whereSelect"></select></label>
+    <button class="go" data-tab="home">Use map <b>→</b></button><button id="addMap" class="minor">＋ Import map</button>
+   </section>
+   <section id="importer" data-page hidden>
+    <div class="tag">Local files</div><h2>Import</h2>
+    <p>Open your BeamNG.drive files here or drag them onto the menu. They stay on this device.</p>
+    <button id="carFile" class="rowChoice"><span>Vehicle <small>ZIP, JBeam and .pc configurations</small></span><b>＋</b></button>
+    <button id="mapFile" class="rowChoice"><span>Map <small>Level ZIP or .ter terrain</small></span><b>＋</b></button>
+    <button id="partsFile" class="minor" hidden>＋ Add shared parts</button>
+    <p>Select common.zip with the car for shared parts. Other cars use a structural view. Mesh-only maps are unsupported.</p>
+   </section>
+   <section id="help" data-page hidden>
+    <div class="tag">Quick guide</div><h2>Controls</h2>
+    <div id="touchGuide" hidden>Slide the steering pad left or right. Hold Gas or Brake with another finger. Tap D or R near a stop to switch direction. Drag the road to orbit, pinch to zoom. Tap Panels to open the bonnet, doors and boot.</div>
+    <div id="guide"></div>
+    <button class="go" data-tab="home">Main menu <b>→</b></button>
+   </section>
+   <section id="settings" data-page hidden>
+    <div class="tag">Options</div><h2>Settings</h2>
+    <label>Touch controls<select id="touchMode"><option value="auto">Automatic</option><option value="on">Always show</option><option value="off">Keyboard only</option></select></label>
+
+    <label>Rendering<select id="quality"><option value="0">Full resolution</option><option value="1152">Balanced</option><option value="800">Performance</option></select></label>
+    <button class="rowChoice" id="expand">Full screen <b>⛶</b></button>
+    <button class="go" data-tab="home">Done <b>→</b></button>
+   </section>
+   <section id="credits" data-page hidden>
+    <div class="tag">OpenBeam</div><h2>Credits</h2>
+    <h3>Monster Supercar</h3>
+    <p>Original BeamNG.drive mod by <a href="https://github.com/regismeyssonnier/Monster-Supercar-BeamNG/tree/148cc0931b50bf12c91d48f8b1311aae01b4ac23" target="_blank" rel="noopener noreferrer">Régis Meyssonnier</a>. OpenBeam adapted the geometry, materials, chassis, steering, hinges and five setups on 24 December 2026.</p>
+    <p>The vehicle is available under GNU GPL version 3, without warranty. <a href="https://github.com/ExoCore-Kernel/OpenBeam-/tree/main/cars/monster" target="_blank" rel="noopener noreferrer">Download vehicle source and build tools</a></p>
+    <button id="notices" class="rowChoice">Licence notices <b>↓</b></button>
+    <p>OpenBeam is an independent driving simulator. It is unaffiliated with BeamNG.</p>
+    <button class="go" data-tab="home">Main menu <b>→</b></button>
+   </section>
+  </div>
+  <div id="menuErr" hidden role="alert"></div>
+  <div id="loader" hidden><div class="tag" id="loadTask">Loading</div><h2 id="loadName"></h2><div class="loadingBar"></div><p id="loadDetail"></p></div>
+</div>
+<div id="hud" class="ui">
+ <div id="heads"><button id="back" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button><span id="driveName"></span>
+ <div class="navend"><button id="panelToggle" aria-controls="dock" aria-expanded="false">Panels</button><button id="look">Chase</button><button id="slow">1×</button><button id="wallTest">Wall test</button><button id="repair">Reset</button><button id="freeze" aria-label="Pause">Ⅱ</button></div></div>
+ <div id="message" hidden></div>
+ <div id="dock"><div class="doorStrip">
+ <button data-panel="0"><i>1</i>Bonnet<small></small></button><button data-panel="1"><i>2</i>Left door<small></small></button><button data-panel="2"><i>3</i>Right door<small></small></button><button data-panel="3"><i>4</i>Boot<small></small></button><button id="allPanels">Open all</button><button id="swing" title="Release open panels to swing until closed">Free swing</button></div>
+ <div id="touchActions"><button id="touchLights">Lights</button><button id="touchSound">Sound</button><button id="touchWall">Wall test</button><button id="touchSlow">0.25×</button></div>
+ <div class="keysHelp"><b>WASD</b> Drive　 <b>Space</b> Handbrake　 <b>Drag</b> Orbit　 <b>C</b> Camera　 <b>Esc</b> Menu</div></div>
+ <div class="dials"><div><span id="driveGear"></span><strong id="velocity">0</strong> km/h</div><div class="rev"><div id="revFill"></div></div><div class="rpmLine"><span id="revNum"></span> RPM</div></div>
+ <div id="touchDrive">
+   <button id="steerPad" aria-label="Slide left or right to steer"><span>‹</span><i></i><span>›</span></button>
+   <div id="foot"><div id="aux"><button id="direction" aria-label="Switch drive and reverse">D</button><button data-k="Space" aria-label="Handbrake">P</button></div>
+   <button data-k="KeyS" id="brakePedal">Brake</button><button data-k="KeyW" id="gasPedal">Gas</button></div>
+ </div>
+</div>

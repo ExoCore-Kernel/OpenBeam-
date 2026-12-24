@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.bin binary
+*.deflate binary
+*.zip binary
+*.ttf binary
+*.jpg binary
+*.pcm binary
+*.mp4 binary
+*.lib binary
+*.dll binary
+*.wasm binary
+*.html linguist-generated=true
+layout.html linguist-generated=false
+menu.html linguist-generated=false

@@ -1,0 +1,5 @@
+LIBRARY libbeamng.x64.dll
+EXPORTS
+    destroyBeamEngine @1
+    getBeamEngine @2
+    getBeamEngineRevision @3

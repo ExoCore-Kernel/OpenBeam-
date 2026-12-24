@@ -1,0 +1,9 @@
+Monster Supercar by Régis Meyssonnier (RM), GPL version 3.
+https://github.com/regismeyssonnier/Monster-Supercar-BeamNG/tree/148cc0931b50bf12c91d48f8b1311aae01b4ac23
+Modified for OpenBeam on 24 December 2026. The converted model, vehicle
+data and conversion scripts are distributed under the GNU GPL version 3
+without warranty. See COPYING. Modifications include coordinate conversion,
+new material and part assignments, simpler geometry, revised suspension,
+hinges, breakage settings and custom powertrain configurations.
+Source files, tools and instructions are available without charge at
+https://github.com/ExoCore-Kernel/OpenBeam-/tree/main/cars/monster

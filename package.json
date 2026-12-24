@@ -1,0 +1,33 @@
+{
+  "name": "openbeam",
+  "version": "1.0.0",
+  "description": "Offline soft-body driving sandbox with a C and WebAssembly solver, a Three.js viewer and local vehicle and map imports.",
+  "main": "engine.js",
+  "directories": {
+    "example": "example",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/fleet.js",
+    "build": "node bundle.js",
+    "test:physics": "node tests/hinges.js && node tests/clearance.js && node tests/damage.js && node tests/fleet.js",
+    "test:hinges": "node tests/hinges.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "0.25.11",
+    "fengari": "0.1.5",
+    "fflate": "0.8.2",
+    "three": "0.170.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ExoCore-Kernel/OpenBeam-.git"
+  }
+}

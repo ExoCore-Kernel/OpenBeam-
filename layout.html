@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; img-src data: blob:; font-src data:; connect-src 'none'">
+<meta name="theme-color" content="#0b111c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>OpenBeam • Free drive</title>
+<style>
+:root{color-scheme:dark;--lime:#c2f968;--mint:#8ee1cc;--orange:#ff9461;--panel:#141b21;--ink:#e9eef0;--muted:#a4b3bf;--line:#2b353e;--mono:ui-monospace,'Cascadia Code',Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#0b1015;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}button,select,.file{font:inherit;color:inherit;border:1px solid #39464f;border-radius:7px;background:#1c252e;min-height:38px;padding:8px 13px;cursor:pointer;touch-action:manipulation;font-weight:550;white-space:nowrap}button:hover,.file:hover{background:#293743;border-color:#90a2b1}button:active,.hold{transform:translateY(1px);color:var(--lime)}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible,.file:focus-within{outline:2px solid var(--lime)}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}input[type=checkbox]{accent-color:var(--lime);width:15px;height:15px;vertical-align:middle;margin:0 7px 0 0}
+header,.row,.metrics,.top,.tools,.badges{display:flex;align-items:center;gap:9px}header{height:67px;border-bottom:1px solid var(--line);padding:0 23px;background:#11181e}header svg{width:32px;height:32px}.brand{font-weight:800;font-size:21px;letter-spacing:-.9px}.subtitle{font:12px var(--mono);letter-spacing:.1em;padding-left:15px;margin-left:7px;border-left:1px solid #40505e;color:var(--muted)}.right{margin-left:auto}.action{background:var(--lime);color:#14200c;border-color:var(--lime)}.action:hover,.action:active{background:#d5ff8a;color:#132000}main{display:grid;grid-template-columns:minmax(0,1fr) 315px;height:calc(100dvh - 67px);min-height:660px}.left{min-width:0;display:flex;flex-direction:column}.viewport{position:relative;min-height:325px;flex:1;overflow:hidden}canvas{touch-action:none;cursor:grab;position:absolute;inset:0;width:100%;height:100%}canvas:active{cursor:grabbing}.top{position:absolute;top:21px;left:24px;right:24px;align-items:flex-start;pointer-events:none}.top select,.top button{pointer-events:auto}.top select{border:0;background:#111b24c9;color:white;font-size:13px}.top option{background:var(--panel)}h1{font-size:23px;margin:0 0 5px;letter-spacing:-.6px;line-height:1.15}small,.note{font-size:12px;color:var(--muted)}.flag{color:var(--mint);font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase}.mono,.num,.metric strong,.badge{font-family:var(--mono);font-variant-numeric:tabular-nums}.badge{font-size:11px;padding:5px 8px;background:#233139;border-radius:5px;border:1px solid #36464e}.badges{position:absolute;left:22px;bottom:19px;pointer-events:none;gap:6px}.directions{position:absolute;right:23px;bottom:21px;color:#adbfca;font-size:12px;pointer-events:none}.bottom{border-top:1px solid var(--line);background:#11181e;padding:18px 24px}.metrics{gap:12px;justify-content:space-between;flex-wrap:wrap}.metric{min-width:65px}.metric label,.label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:650;color:var(--muted);margin-bottom:5px}.metric strong{font-size:clamp(20px,2.15vw,32px);letter-spacing:-.06em;font-weight:500;line-height:1.2}.metric:first-child strong{color:var(--lime)}.metric span{font-size:12px;color:var(--muted);margin-left:5px}.tools{border-top:1px solid var(--line);padding-top:15px;margin-top:14px;flex-wrap:wrap}.tools button{min-width:40px}#run{min-width:102px}.keyline{padding-top:13px;display:flex;gap:16px;flex-wrap:wrap}.keyline span{font-size:12px;color:#bac8d2}kbd{font:12px var(--mono);border:1px solid #3b4851;border-bottom-width:2px;border-radius:4px;padding:2px 5px;margin-right:3px;color:#e4edf4}.side{background:var(--panel);overflow:auto;border-left:1px solid var(--line)}.block{border-bottom:1px solid var(--line);padding:18px 20px}.block select{width:100%;margin-top:8px;text-overflow:ellipsis}.block button,.block .file{font-size:13px}.block .row{margin-top:10px}.block .row>*{flex:1}.stack{display:flex;flex-direction:column;gap:9px}.smallbtn{font-size:12px;min-height:30px;padding:5px 8px}h2{font-size:14px;margin:0;font-weight:650;letter-spacing:.1px}.eyebrow{font:11px var(--mono);letter-spacing:.12em;color:var(--mint);margin:0 0 9px}.block p{margin:9px 0 0}#wheels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:11px}.wheel{font:13px var(--mono)!important;text-align:left;padding:8px 9px;white-space:normal;overflow-wrap:anywhere}.wheel b{color:var(--mint);font-weight:500}.wheel small{display:block;margin-top:4px;font-size:11px}details summary{cursor:pointer;color:#cedbe4;font-size:13px}#report,pre{font:12px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0;color:#bfd0d9}.orange{color:var(--orange)!important}.righttxt{text-align:right}#alert{position:absolute;top:26%;left:8%;max-width:84%;background:#36241e;border:1px solid #bc7858;padding:12px;border-radius:8px;color:#ffd2bc;white-space:pre-wrap;overflow-wrap:anywhere;z-index:3}.touch{display:none}.touch button{touch-action:none;user-select:none;-webkit-user-select:none}.btnrow{display:flex;gap:8px;flex-wrap:wrap}dialog{background:#172128;color:inherit;padding:25px;border:1px solid #52616a;border-radius:12px;max-width:min(490px,94vw)}dialog::backdrop{background:#0009}dialog h2{font-size:20px}dialog pre{background:#10171d;padding:10px;border-radius:5px;color:var(--lime)}.file{display:inline-flex;align-items:center;justify-content:center}#log{margin-top:10px}#scrub{accent-color:var(--lime);width:100%}.compact{padding:6px 9px}.hide{display:none!important}
+@media(max-width:1000px){.directions,.subtitle{display:none}.bottom{padding:14px}main{grid-template-columns:minmax(0,1fr) 280px}.metric strong{font-size:21px}.metric{min-width:50px}.keyline{gap:11px}.tools{gap:6px}.tools button,.tools select{padding:7px 10px}.block{padding:16px}.top{top:18px;left:16px;right:16px}}
+@media(pointer:coarse),(max-width:760px){.keyline{display:none}.touch{display:flex;gap:7px;margin-top:12px}.touch button{flex:1;padding:8px 5px;min-height:42px}}
+@media(max-width:760px){header{padding:0 12px;height:58px;gap:5px}.brand{font-size:18px}header svg{width:25px}header button,header .file{font-size:12px;padding:6px 9px;min-height:34px}main{display:block;height:auto}.viewport{height:51dvh;min-height:310px}.top{gap:4px;flex-wrap:wrap;top:12px;left:12px;right:10px}.top select{padding:4px;font-size:12px}.top button{padding:4px 6px}.top h1{font-size:18px}.badges{left:12px;bottom:12px;gap:4px}.badge{font-size:10px;padding:4px 5px}.side{border-left:none}.metrics{gap:8px}.metric{min-width:0}.metric label{font-size:10px}.metric strong{font-size:19px}.metric span{font-size:10px;margin-left:2px}.bottom{padding:14px 12px}.tools{padding-top:11px;margin-top:10px}#run{min-width:80px}.tools button,.tools select{font-size:12px;padding:6px 8px}.block{padding:15px 16px}.block h2{font-size:15px}.block select{font-size:15px}#wheels{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:390px){.metric span,.top button{display:none}.brand{font-size:16px}.metric strong{font-size:17px}}
+#viewport .top{background:linear-gradient(#0c1523b0,transparent);padding:14px 16px 28px;inset:0 0 auto 0;text-shadow:0 1px 4px #0008;pointer-events:none}#viewport .top>*{pointer-events:auto}#viewport .top .flag{color:#fff}#viewport .directions {color:#fff;text-shadow:0 1px 4px #000}#viewport .top h1{color:white}
+@media(max-width:760px){#viewport .top{padding:8px;gap:4px;flex-wrap:wrap}#viewport .top button,#viewport .top select{font-size:12px;padding:6px}#viewport .top>div{width:100%}}
+@media(max-width:390px){#viewport .top button{display:inline-block}}
+#viewport .top{background:linear-gradient(#081019bb,transparent)}
+#viewport .top button,#viewport .top select{backdrop-filter:blur(12px);background:#08151eca;color:#fff;border:1px solid #ffffff30}
+#viewport .top button[aria-pressed="true"]{color:var(--lime)}
+#viewport:fullscreen{width:100vw;height:100vh;background:#0c1015}
+#cockpit{display:none;position:absolute;bottom:20px;right:22px;color:white;font:600 18px var(--mono);padding:10px 16px;background:#08131bcf;border-radius:9px}
+#viewport:fullscreen #cockpit{display:block}
+#viewport:fullscreen .directions{display:none}
+#faults{position:absolute;left:18px;bottom:57px;pointer-events:none;display:flex;flex-wrap:wrap;gap:5px;max-width:90%}
+#faults span{font:600 12px/1.5 var(--mono);color:#ffdcce;border-left:3px solid #ff6035;padding:3px 8px;background:#211414e3}
+#faults span.slide{border-color:var(--lime);color:var(--lime);background:#08131be6}
+#faults span.warn{color:#ffdd91;border-color:#ffc44c}
+#cinema{background:#c2f968;color:#192211;font-weight:650;width:100%;border:0}
+#health{margin:10px 0;display:flex;justify-content:space-between}
+#health b{color:var(--mint);font:600 12px var(--mono)}
+#failures{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
+#failures button{font-size:12px;min-height:30px;padding:6px 1px}
+#failures button:disabled{opacity:1;color:#ffa281;background:#36211d;border-color:#704230}
+#statusline{height:4px;background:#1b2630;overflow:hidden}
+#revbar{width:0;height:100%;background:var(--lime)}
+#revbar.red{background:#fa6241}
+#controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#controls button{flex:1;padding:5px 8px}
+#controls button[aria-pressed=true]{color:var(--lime);border-color:#829459}
+@media(max-width:1120px){.top{flex-wrap:wrap}#viewport .top{gap:4px}#viewport .top h1{font-size:17px}}
+@media(max-width:760px){#faults{left:8px;bottom:40px}#faults span{font-size:10px}.badges{left:8px;bottom:6px}.top select{max-width:22%}#viewport .top button{padding:5px}.touch button{font-size:12px}#cockpit{font-size:13px}}
+/*MENU*/
+</style></head><body class="menu">
+<!--UI-->
+<header><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#c2f968" d="M1 27 12 7h8L9 27zm12 0L24 7h5l6 11-5 9h-8l5-9-1-2-6 11z"/></svg><div class="brand">OpenBeam</div><div class="subtitle">VEHICLE DYNAMICS</div>
+<button class="right" id="homeBtn">Menu</button><button id="native">BeamNG mode</button><label class="action file">＋ Import car<input id="files" type="file" accept=".zip,.jbeam,.pc,.json" multiple></label></header>
+<main><div class="left">
+<div class="viewport" id="viewport"><canvas id="canvas" aria-label="Interactive three-dimensional node and beam view"></canvas>
+<div class="top"><div><h1 id="title">RM Monster</h1><div class="flag" id="flag">Loading physics</div></div>
+<select class="right" id="style" aria-label="Display mode"><option value="shell">Scenic</option><option value="frame">Beams</option><option value="strain">Strain</option><option value="dots">Nodes</option></select>
+<button id="cam" class="smallbtn" title="Toggle chase camera (C)" aria-pressed="false">Chase</button><button id="sound" class="smallbtn" title="Toggle audio (M)" aria-pressed="true">Sound on</button><button id="view" class="smallbtn" title="Reset camera">Recenter</button><button id="snap" class="smallbtn" title="Save a clean 1920 × 1080 photo">Photo</button></div>
+<div id="cockpit"></div><div id="faults" role="status"></div>
+<div id="alert" hidden></div>
+<div class="badges"><span class="badge" id="nc"></span><span class="badge" id="bc"></span><span class="badge" id="weight"></span></div><div class="directions">Drag to orbit &nbsp;·&nbsp; Scroll to zoom</div>
+</div>
+<div id="statusline"><div id="revbar"></div></div><section class="bottom">
+<div class="metrics"><div class="metric"><label>Speed</label><strong id="speed">0.0</strong><span>km/h</span></div>
+<div class="metric"><label>Engine</label><strong id="rpm">950</strong><span>rpm</span></div>
+<div class="metric"><label>Gear</label><strong id="gear">1</strong></div>
+<div class="metric"><label>Broken</label><strong id="damage">0</strong><span>beams</span></div>
+<div class="metric"><label>Time</label><strong id="time">0.00</strong><span>s</span></div></div>
+<div class="tools"><button id="run" class="action">▶ Run</button><button id="step" title="Advance 1/100 simulated second">Step</button><button id="reset">Reset</button>
+<select id="rate" aria-label="Time scale"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option><option value=".1">0.1×</option></select>
+<select id="shift" aria-label="Transmission"></select><button class="right" id="save">Save CSV</button></div>
+<div class="keyline"><span><kbd>W</kbd>Throttle</span><span><kbd>A</kbd><kbd>D</kbd>Steer</span><span><kbd>S</kbd>Brake</span><span><kbd>Space</kbd>Handbrake</span><span><kbd>P</kbd>Pause</span><span><kbd>R</kbd>Reset</span></div>
+<div class="touch"><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button><button data-k="KeyS">Brake</button><button data-k="Space">Handbrake</button><button data-k="KeyW" class="action">Throttle</button></div>
+<input id="scrub" type="range" min="0" max="1" step=".001" value="0" hidden aria-label="Capture time">
+</section></div>
+<aside class="side">
+<div class="block"><div class="eyebrow">01 &nbsp; VEHICLE</div>
+<select id="model" aria-label="Vehicle"></select><select id="config" aria-label="Configuration"></select>
+<p class="note" id="importState"></p><details style="margin-top:10px"><summary>Adjust drivetrain &amp; tyres</summary>
+<p class="note">Standalone overrides reset the car. The launcher uses the original .pc.</p>
+<select id="diff" aria-label="Final drive ratio"><option value="0">Final drive · from file</option><option>3.20</option><option>3.70</option><option>3.90</option><option>4.11</option><option>4.56</option><option>5.13</option></select>
+<select id="inflation" aria-label="Tyre pressure"><option value="-1">Tyre pressure · from file</option><option value="18">18 psi</option><option value="24">24 psi</option><option value="30">30 psi</option><option value="36">36 psi</option><option value="42">42 psi</option></select></details>
+<div class="row"><button id="stock">RM Monster presets</button><label class="file">Add parts<input id="shared" type="file" accept=".zip,.jbeam,.pc" multiple></label></div>
+<p class="note"><label><input type="checkbox" id="strict">Stop on import warnings</label></p></div>
+<div class="block"><div class="eyebrow">MAP &nbsp; / &nbsp; TERRAIN</div>
+<div class="row"><label class="file">Import map<input id="mapin" type="file" accept=".zip,.ter,.json,.mis" multiple></label><button id="flat">Flat ground</button></div>
+<div class="row"><button id="pad">Practice track</button></div><select class="hide" id="spawn" aria-label="Spawn point"></select><p class="note" id="mapinfo">Practice track · Straight for braking, right for jumps, left for slalom. Import GridMap.zip to drive the filmed map.</p></div>
+<div class="block"><div class="eyebrow">02 &nbsp; TESTS</div>
+<button id="cinema">Run skid &amp; crash demo</button>
+<div id="controls"><button id="lights" title="Headlights (L)" aria-pressed="false">Lights</button><button id="full" title="Fullscreen (F)">Full screen</button></div>
+<div class="row"><button id="impact">75 km/h wall</button><button id="drop">2 m drop</button></div>
+<select id="hz" aria-label="Solver rate"><option value="8000">8,000 Hz · standard</option><option value="4000">4,000 Hz · faster</option><option value="16000">16,000 Hz · fine</option><option value="2000">2,000 Hz · experimental</option></select>
+<p class="note"><label><input type="checkbox" id="self" checked>Self-collision</label></p>
+<p class="note" id="contact"></p></div>
+<div class="block" id="parts">
+<div class="eyebrow">COMPONENT DAMAGE</div>
+<div id="health"><b id="motorStatus"></b><b id="temp"></b></div>
+<details><summary>Test individual failures</summary><p class="note">Break a part on demand. Reset repairs the car.</p><div id="failures"></div></details></div>
+<div class="block"><div class="row" style="margin:0"><div class="eyebrow" style="margin:0">03 &nbsp; TYRES</div><small class="righttxt">psi &nbsp; / &nbsp; N</small></div>
+<div id="wheels"></div><p class="note" id="puncture">Select a tyre to release its pressure.</p></div>
+<div class="block stack"><h2>Controller &amp; data</h2>
+<div class="btnrow"><label class="file">Load Lua<input id="lua" type="file" accept=".lua"></label><button class="smallbtn" id="clearLua">Manual</button><button class="smallbtn" id="sample">Demo</button></div>
+<small id="luaState">Manual input · trusted scripts only</small>
+<details><summary>Import report</summary><pre id="report"></pre></details>
+<details><summary>How to import</summary><p class="note">Choose a vehicle ZIP, or select JBeam files and a .pc together. Select common.zip at the same time or use Add parts. Imported vehicle scripts stay disabled. Choose a DriveLab capture JSON to replay an in-game run. Files stay on this device.</p></details>
+<small>Standalone physics is approximate. Use BeamNG mode for the installed game's simulation.</small></div></aside>
+</main>
+<dialog id="bridge"><h2>Run in BeamNG.drive</h2><p>The game loads the selected configuration with its own physics and Lua controllers. It needs the original car and shared parts mounted in the game. The launcher contains two Lua extensions and the selection.</p>
+<div id="selected" class="mono"></div><p>Place the launcher ZIP in your BeamNG user folder’s <b>mods</b> directory. Enable it, enter Freeroam and run this in the <b>GE Lua</b> console.</p>
+<pre>extensions.load("driveLab")
+extensions.driveLab.spawn()</pre><p>To capture five seconds from the active vehicle, run</p><pre>extensions.driveLab.record(5, 15)</pre>
+<p>Open the resulting driveLab-…json from the game user folder with Import car. Use matching game content for local imports.</p>
+<div class="row"><button class="action" id="getBridge">Save launcher ZIP</button><button id="close" class="right">Close</button></div></dialog>
+<script>/*BUNDLE*/</script></body></html>

@@ -1,0 +1,5 @@
+Reference 62b455f473d94ad0f23777c2ec62675c1cc31561
+100000 triangle queries, 4704 hits, 0 bitwise differences
+PASS: 8 real factory/destructor cycles, all 40 method locations and selected virtual calls
+PASS  standalone input validation, gravity, yielding, force balance and fracture
+PASS Lua spawn, input, node and beam capture, telemetry, save with simulated game callbacks
