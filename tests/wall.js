@@ -51,4 +51,23 @@ for(const speed of [150,195,0]){
  assert(penetration<.014,'wall tunnelling');
  assert(settled<14000,'energy persisted three seconds after impact');
  console.log(speed?'Short approach':'Freeroam from rest',incoming.toFixed(1),'km/h, peak intrusion',(penetration*1000).toFixed(2),'mm, residual energy',Math.round(settled),'J');
+ // Smoke, temperature and independent debris can still advance. Check
+ // actual coordinates of the wreck, not just the rounded speedometer.
+ const input={throttle:speed?0:1};
+ sim.step(sim.hz*4,input);sim.sync();
+ const snapshot=sim.pose.slice();
+ for(let i=0;i<4;i++){
+  sim.step(sim.hz/4,input);sim.sync();
+  for(let j=0;j<m.nodes.length;j++)if(sim.attached[j]){
+   for(let k=0;k<3;k++){
+    assert.equal(sim.pose[j*6+k],snapshot[j*6+k],m.nodes[j].id+' drifted');
+    assert.equal(sim.pose[j*6+3+k],0,m.nodes[j].id+' still moving');
+   }
+  }
+ }
+ console.log('No attached node drift from 7 to 8 seconds after impact');
+ // A new external impulse must wake the assembly immediately.
+ const id=m.nodes.findIndex((n,j)=>sim.attached[j]&&n.id==='ch2');
+ assert(id>=0);assert.equal(sim.api.lab_impulse(id,0,15,0),0);
+ sim.step(1);sim.sync();assert.notEqual(sim.pose[6*id+1],snapshot[6*id+1]);
 }

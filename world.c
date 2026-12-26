@@ -93,6 +93,30 @@ static unsigned char broken[B],nearby[N][(N+7)/8];
 static int nt,nw,nbars,nrail,nact,nramp,nland,stage,self,nbase;
 static unsigned seen_breaks,wall_hits,self_hits,floor_hits,mesh_hits;
 static float wall,kg,vehicle_mass;
+/* Per connected assembly. A loose wheel or door can still be moving
+ * long after the rest of the wreck has stopped. */
+typedef struct {
+ V momentum;
+ float support,energy,peak,delay,quiet,blend;
+ int asleep;
+} Rest;
+static Rest rest_state[N];
+static int parent[N],sleepers;
+static void wake_part(int node){
+ if(!seen_breaks)return;
+ Rest *a=rest_state+parent[node];
+ if(a->asleep){a->asleep=0;--sleepers;}
+ a->delay=.4f;a->quiet=a->blend=0;
+}
+static void support_load(int node,float vertical_force){
+ if(seen_breaks&&vertical_force>0)rest_state[parent[node]].support+=vertical_force;
+}
+static void wake_contact(int a,int b,float speed){
+ if(sleepers&&speed>.08f&&parent[a]!=parent[b]&&
+    (rest_state[parent[a]].asleep||rest_state[parent[b]].asleep)){
+   wake_part(a);wake_part(b);
+ }
+}
 static unsigned char attached[N];
 unsigned char *lab_attached(void){return attached;}
 static float gstep;
@@ -157,7 +181,7 @@ int lab_begin(int nodes,int beams,int fixed,int hz,float gravity){
  for(int i=0;i<5;i++)ctrl[i]=0;
  if(fixed<0||fixed>nodes||hz<500||hz>100000||drive_init(&s,nd,nodes,links,sequence,beams,hz,gravity))return -1;
  s.first_dynamic=fixed;motor=(Motor){0};nt=nw=nbars=nrail=nact=nramp=nland=nbase=0;
- wall_hits=self_hits=floor_hits=mesh_hits=seen_breaks=0;kg=0;
+ sleepers=0;wall_hits=self_hits=floor_hits=mesh_hits=seen_breaks=0;kg=0;
  for(int i=0;i<=beams;i++)family_broken[i]=0;
  for(int i=0;i<nodes;i++)for(int j=0;j<(nodes+7)/8;j++)nearby[i][j]=0;
  for(int i=0;i<nodes;i++){attached[i]=1;position_error[i]=ZERO;contact_age[i]=closing[i]=0;last_surface[i]=-1;}
@@ -280,9 +304,10 @@ static void inflate(Wheel *w){
    Face t=tri[i];V f=mul(normal[i],k);load(t.a,f);load(t.b,f);load(t.c,f);
  }
 }
-int lab_puncture(int i){if(stage!=2||i<0||i>=nw)return -1;wheels[i].flat=1;return 0;}
+int lab_puncture(int i){if(stage!=2||i<0||i>=nw)return -1;wake_part(wheels[i].a);wheels[i].flat=1;return 0;}
 int lab_impulse(int i,float x,float y,float z){
  V j={x,y,z};if(stage!=2||i<s.first_dynamic||i>=s.nn||!valid_vec(j))return -1;
+ wake_part(i);
  float speed=length(j)/nd[i].mass;
  if(mats[i].glass&&speed>5.5f)lab_fail(mats[i].glass);
  closing[i]=speed;contact_age[i]=.12f;
@@ -409,7 +434,6 @@ static void actuate(void){
 /* Follow the largest connected assembly. Detached bodies still collide,
  * but their motion must not steer the camera, speedometer or gearbox.
  * Rebuild only on fractures, including the pivots of open closures. */
-static int parent[N];
 static float mass_sum[N];
 static int root_of(int i){
  while(i!=parent[i]){parent[i]=parent[parent[i]];i=parent[i];}
@@ -430,9 +454,11 @@ static void find_vehicle(void){
  int body=0;
  for(int i=1;i<s.nn;i++)if(parent[i]==i&&mass_sum[i]>mass_sum[body])body=i;
  body=root_of(body);
- vehicle_mass=0;
+ vehicle_mass=0;sleepers=0;
  for(int i=0;i<s.nn;i++){
-   attached[i]=root_of(i)==body;
+   parent[i]=root_of(i);
+   if(parent[i]==i)rest_state[i]=(Rest){.delay=.4f};
+   attached[i]=parent[i]==body;
    if(attached[i])vehicle_mass+=nd[i].mass;
  }
 }
@@ -549,6 +575,7 @@ static void wheel_contact(float dt){
      if(vn>=target)continue;
      float mi=i<s.first_dynamic?0:1/nd[i].mass,ma=a<s.first_dynamic?0:1/nd[a].mass,mb=b<s.first_dynamic?0:1/nd[b].mass;
      float k=mi+ma*dot(da,da)+mb*dot(db,db);if(k<1e-9f)continue;
+     wake_contact(i,a,-vn);
      float impulse=(target-vn)/k;
      nd[i].v=add(nd[i].v,mul(n,impulse*mi));
      nd[a].v=add(nd[a].v,mul(da,impulse*ma));nd[b].v=add(nd[b].v,mul(db,impulse*mb));
@@ -582,6 +609,7 @@ static void self_contact(float dt){
        if(id>=s.first_dynamic)inverse+=w[k]*w[k]/nd[id].mass;
      }
      float vn=dot(rel,n),jn=mx(0,(skin-ab(d))*.18f/dt-vn)/inverse;
+     if(jn>0)wake_contact(i,t->a,-vn);
      V tangent=sub(rel,mul(n,vn));V impulse=sub(mul(n,jn),mul(tangent,mn(1/inverse,jn*.35f/(length(tangent)+1e-8f))));
      nd[i].v=add(nd[i].v,divide(impulse,nd[i].mass));
      for(int k=0;k<3;k++){
@@ -604,6 +632,7 @@ static void road(int i,V n,float depth,float mu){
     work[m->wheel]+=limit*dot(slip,slip);vertical[m->wheel]+=normalForce*n.z;
  }
  if(normalForce>0){
+   support_load(i,normalForce*n.z);
    if(m->glass&&-vn>5.5f)lab_fail(m->glass);
    impact_sum=add(impact_sum,mul(n,normalForce*s.dt/mx(kg,1)));
    if(m->wheel<0){
@@ -738,6 +767,7 @@ static int tyre_patch(int j){
  float friction=mn(mu*mats[a].mu*loadN/sq(dot(slip,slip)+smooth*smooth),.65f*s.hz/inverse);
  V f=sub(mul(n,loadN),mul(slip,friction));
  for(int i=a;i<b;i++)if(weights[i-a]>0)load(i,mul(f,weights[i-a]/sum));
+ support_load(a,loadN*n.z);
  w->load+=loadN;
  if(j<4){work[j]+=friction*dot(slip,slip);vertical[j]+=loadN*n.z;}
  if(gstep>0)mesh_hits++;else floor_hits++;
@@ -766,6 +796,51 @@ static void contact(void){
    }
  }
 }
+/* Beam damping alone only sees length changes. After links fracture
+ * an almost free hinge can oscillate without changing any beam lengths.
+ * Dissipate that residual motion relative to each assembly's mass centre
+ * only while it is supported and moving slowly. Real flight, tumbling,
+ * wheel spin and commanded movement must finish before sleeping. */
+static void settle(void){
+ float dt=8*s.dt;
+ /* Finish powered panel travel and the latch spring blend before sleep. */
+ for(int k=0;k<4;k++){
+   Joint *j=joint+k;
+   if(j->present&&(j->mode==2||j->blend>0||
+      (j->mode==1&&(ab(j->stop-j->angle)>.008f||ab(j->omega)>.08f))))
+     wake_part(j->ref[0]);
+ }
+ for(int i=0;i<s.nn;i++){
+   Rest *r=rest_state+parent[i];
+   V v=nd[i].v;
+   float v2=dot(v,v);
+   r->momentum=add(r->momentum,mul(v,nd[i].mass));
+   r->energy+=v2*nd[i].mass;r->peak=mx(r->peak,v2);
+ }
+ for(int i=0;i<s.nn;i++)if(parent[i]==i){
+   Rest *r=rest_state+i;
+   float mass=mx(.001f,mass_sum[i]);
+   r->momentum=divide(r->momentum,mass);
+   float bulk=dot(r->momentum,r->momentum),mean=r->energy/mass;
+   int supported=r->support>8*.2f*mass*ab(s.gravity);
+   int motor_input=attached[i]&&ctrl[1]>.002f&&!(failed&1);
+   r->delay=mx(0,r->delay-dt);r->blend=0;
+   if(!supported||motor_input||r->delay>0||bulk>.32f*.32f||mean>2.25f){
+     if(r->asleep)wake_part(i);
+     r->quiet=0;
+   }else if(!r->asleep){
+     r->blend=mn(.1f,dt*9);
+     if(bulk<.035f*.035f&&mean<.08f*.08f&&r->peak<.65f*.65f)r->quiet+=dt;
+     else r->quiet=0;
+     if(r->quiet>.32f){r->asleep=1;r->blend=0;++sleepers;}
+   }
+   r->energy=r->peak=r->support=0;
+ }
+ for(int i=s.first_dynamic;i<s.nn;i++){
+   Rest *r=rest_state+parent[i];
+   if(r->blend>0)nd[i].v=add(nd[i].v,mul(sub(r->momentum,nd[i].v),r->blend));
+ }
+}
 static void aero(void){
  for(int j=0;j<nt;j++){
    Face *f=tri+j;if(!f->drag||f->inactive||f->wheel>=0)continue;
@@ -779,6 +854,10 @@ static void aero(void){
 int lab_step(int ticks,float throttle,float steering,float brake,float park,int gear){
  if(stage!=2||ticks<0||ticks>2000000||!__builtin_isfinite(throttle)||!__builtin_isfinite(steering)||
     !__builtin_isfinite(brake)||!__builtin_isfinite(park))return -1;
+ if(seen_breaks&&(clip(steering,-1,1)!=ctrl[0]||clip(brake,0,1)!=ctrl[2]||clip(park,0,1)!=ctrl[3]||
+     (throttle>.002f&&!(failed&1))||(gear!=99&&gear!=motor.current))){
+   for(int i=0;i<s.nn;i++)if(attached[i]){wake_part(i);break;}
+ }
  ctrl[0]=clip(steering,-1,1);ctrl[1]=clip(throttle,0,1);ctrl[2]=clip(brake,0,1);ctrl[3]=clip(park,0,1);
  if(!s.steps){nsort=0;for(int i=s.first_dynamic;i<s.nn;i++)if(mats[i].self)sorted[nsort++]=i;}
  ticks*=substeps;
@@ -807,9 +886,13 @@ int lab_step(int ticks,float throttle,float steering,float brake,float park,int 
    actuate();hinge_forces();drive_forces(&s);damage();
    for(int i=0;i<nw;i++)inflate(wheels+i);
    power(gear);aero();
+   if(seen_breaks&&!(s.steps&7))settle();
    for(int i=0;i<s.nn;i++){
      if(!valid_vec(nd[i].p)||!valid_vec(nd[i].v)||!valid_vec(nd[i].f)||dot(nd[i].v,nd[i].v)>4e6f){
        stage=-1;return -(100+i);
+     }
+     if(sleepers&&rest_state[parent[i]].asleep){
+       nd[i].v=nd[i].f=position_error[i]=ZERO;
      }
    }
  }

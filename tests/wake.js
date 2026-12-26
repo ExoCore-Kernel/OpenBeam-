@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{inflateRawSync}=require('node:zlib');
+const {Engine}=require('../engine');
+const model=JSON.parse(inflateRawSync(fs.readFileSync(__dirname+'/../cars/monster/setups.deflate')))['rm_monster/Road_AWD.pc'];
+const sim=new Engine(fs.readFileSync(__dirname+'/../DriveLab.wasm'));
+const run=(seconds,controls={brake:1})=>{
+ sim.step(Math.round(seconds*sim.hz),controls);sim.sync();
+};
+sim.load(model,{self:true,speed:25,wall:8});
+run(1.25,{});run(4);
+assert(sim.state[10]>0 && !(sim.state[20]&1));
+assert.equal(sim.state[7],0);
+const pose=sim.pose.slice();
+run(.25);assert.deepEqual(sim.pose,pose);
+assert.equal(sim.panel(1,1),0);run(1.3);
+assert(sim.panelData[1]>62);
+assert.equal(sim.panel(1,0),0);run(2.1);
+assert.equal(sim.panelData[5],0,'door failed to latch');
+assert.equal(sim.state[7],0);
+run(.85,{throttle:1,gear:-1});
+assert(sim.state[7]>3 && sim.state[5]>0,'reverse did not wake the vehicle');
+console.log('Damaged car settled, opened and re-latched the door, then reversed');

@@ -85,6 +85,7 @@ int lab_panel_command(int index,int mode){
  Joint *j=joint+index;
  if(!mode&&!j->mode)return 0;
  if(j->mode==3||j->mode==5)return -2;
+ wake_part(j->ref[0]);
  unlatch(j,mode==0?2:mode==1?1:4);return 0;
 }
 float *lab_panel_status(void){
