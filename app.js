@@ -500,7 +500,7 @@ $('wallTest').onclick=safe(()=>{
 const switchers=all('[data-panel]');
 function togglePanel(i,free=false){
  if(!sim?.panels||!(sim.panels&(1<<i)))return;
- const mode=sim.panelData[i+4];if(mode===3)return;
+ const mode=sim.panelData[i+4];if(mode===3||mode===5)return;
  demo=null;sim.panel(i,free?2:mode===1||mode===4?0:1);pause(true)
 }
 switchers.forEach((el,i)=>el.onclick=e=>togglePanel(i,e.shiftKey));
@@ -508,7 +508,7 @@ function anyHeld(){return switchers.some((_,i)=>[1,4].includes(sim.panelData[i+4
 $('allPanels').onclick=()=>{
  if(!sim?.panels)return;
  const close=anyHeld();demo=null;
- switchers.forEach((_,i)=>{if(sim.panelData[i+4]!==3)sim.panel(i,+!close)});pause(true)
+ switchers.forEach((_,i)=>{if(![3,5].includes(sim.panelData[i+4]))sim.panel(i,+!close)});pause(true)
 };
 $('swing').onclick=()=>{
  if(!sim?.panels)return;
@@ -528,9 +528,9 @@ function hud(){
  doc.querySelector('.doorStrip').hidden=!sim.panels;
  if(sim.panels){
   switchers.forEach((b,i)=>{
-    let mode=pan[i+4];b.hidden=mode<0;b.disabled=mode===3;
-    b.classList.toggle('loose',mode===3);b.setAttribute('aria-pressed',mode>0&&mode!==2);
-    b.querySelector('small').textContent=mode===0?'Latched':(mode===3?'Broken ':mode===4?'Free ':mode===2?'Closing ':'')+Math.round(Math.max(0,pan[i]))+'°'
+    let mode=pan[i+4];b.hidden=mode<0;b.disabled=mode===3||mode===5;
+    b.classList.toggle('loose',b.disabled);b.setAttribute('aria-pressed',mode>0&&mode!==2);
+    b.querySelector('small').textContent=mode===5?'Detached':mode===0?'Latched':(mode===3?'Broken ':mode===4?'Free ':mode===2?'Closing ':'')+Math.round(Math.max(0,pan[i]))+'°'
   });
   say('allPanels',anyHeld()?'Close all':'Open all');
   $('swing').disabled=!switchers.some((_,i)=>pan[i+4]===1)

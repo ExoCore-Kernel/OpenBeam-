@@ -5,7 +5,8 @@ typedef struct {
  float resume[256],blend;
  int present,mode,ref[8],nodes[50],count,crossing[256],nc,group;
  float sign,stop,crush,span,angle,omega,age,kick;
- V seat[2],last[2],lever;
+ V seat[2],lever;
+ float width,height,reach;
 } Joint;
 static Joint joint[4];
 static unsigned char disengaged[B];
@@ -46,9 +47,13 @@ int lab_panel(int index){
    if(j->nc>=256)return -4;j->crossing[j->nc++]=i;
  }
  Basis b=mount_frame(j);if(dot(b.z,b.z)<.9f)return -5;
- for(int i=0;i<2;i++){j->last[i]=nd[j->ref[i]].p;j->seat[i]=project_to(b,sub(j->last[i],b.o));}
- V axis=unit(sub(j->last[1],j->last[0]));
- V arm=transverse(sub(nd[j->ref[2]].p,j->last[0]),axis);
+ for(int i=0;i<2;i++)j->seat[i]=project_to(b,sub(nd[j->ref[i]].p,b.o));
+ j->width=length(sub(nd[j->ref[4]].p,b.o));
+ j->height=dot(sub(nd[j->ref[5]].p,b.o),b.y);
+ V pivot=nd[j->ref[0]].p;
+ V axis=unit(sub(nd[j->ref[1]].p,pivot));
+ V arm=transverse(sub(nd[j->ref[2]].p,pivot),axis);
+ j->reach=length(arm);
  if(length(arm)<.15f||!j->nc)return -5;
  j->lever=project_to(b,unit(arm));j->span=length(sub(nd[j->ref[6]].p,nd[j->ref[7]].p));
  j->present=1;return 0;
@@ -59,8 +64,6 @@ static void unlatch(Joint *j,int mode){
    j->blend=0;
  }
  if(!j->mode){
-   Basis b=mount_frame(j);
-   for(int i=0;i<2;i++)j->last[i]=add(b.o,unproject(b,j->seat[i]));
    for(int i=0;i<j->nc;i++)disengaged[j->crossing[i]]=1;
  }
  j->mode=mode;j->age=0;
@@ -81,7 +84,7 @@ int lab_panel_command(int index,int mode){
  if(stage!=2||index<0||index>=4||!joint[index].present||mode<0||mode>2)return -1;
  Joint *j=joint+index;
  if(!mode&&!j->mode)return 0;
- if(j->mode==3)return -2;
+ if(j->mode==3||j->mode==5)return -2;
  unlatch(j,mode==0?2:mode==1?1:4);return 0;
 }
 float *lab_panel_status(void){
@@ -92,10 +95,22 @@ float *lab_panel_status(void){
  }
  return joint_data;
 }
-static void couple(int a,int b,V f){load(a,f);load(b,mul(f,-1));}
+/* Apply the opposite wrench through the same three anchors used to
+ * compute the moving hinge frame. The transpose of the velocity map
+ * keeps the damper dissipative even when the frame rotates rapidly. */
+static void react(int *r,Basis frame,V force,V torque,float width,float height,float offset){
+ V t=project_to(frame,torque);
+ float cz=t.x/height;
+ V c=mul(frame.z,cz),b=add(mul(frame.y,t.z/width),mul(frame.z,-(t.y+offset*cz)/width));
+ load(r[3],sub(add(b,c),force));load(r[4],mul(b,-1));load(r[5],mul(c,-1));
+}
+static void detach_panel(Joint *j){
+ j->mode=5;j->omega=j->kick=0;
+ for(int k=0;k<j->nc;k++)fracture(&s,links+j->crossing[k]);
+}
 static void hinge_forces(void){
  for(int i=0;i<4;i++){
-  Joint *j=joint+i;if(!j->present)continue;
+  Joint *j=joint+i;if(!j->present||j->mode==5)continue;
   int *r=j->ref;
   /* A hard impact knocks a panel off its open detent. */
   if((j->mode==1||j->mode==2)&&shock>5.0f)unlatch(j,4);
@@ -112,24 +127,46 @@ static void hinge_forces(void){
    continue;
   }
   Basis frame=mount_frame(j);j->age+=s.dt;
-  V goal[2];
+  V third=sub(nd[r[5]].p,frame.o);
+  float width=length(sub(nd[r[4]].p,frame.o)),height=dot(frame.y,third),offset=dot(frame.x,third);
+  V goal[2],error[2];
   for(int k=0;k<2;k++){
    goal[k]=add(frame.o,unproject(frame,j->seat[k]));
-   V vel=divide(sub(goal[k],j->last[k]),s.dt);j->last[k]=goal[k];
-   V f=add(mul(sub(goal[k],nd[r[k]].p),310000),mul(sub(vel,nd[r[k]].v),630));
-   couple(r[k],r[3+k],mul(f,mn(1,19500/mx(1,length(f)))));
+   error[k]=sub(goal[k],nd[r[k]].p);
   }
+  /* A torn pillar or sheared pivot cannot transmit a stop torque.
+   * Test the support triangle before dividing by its dimensions. */
   V axis=mul(unit(sub(goal[1],goal[0])),j->sign);
   V v0=unproject(frame,j->lever),v1=transverse(sub(nd[r[2]].p,nd[r[0]].p),axis);
+  if(width<mx(.04f,.56f*j->width)||width>1.38f*j->width||
+     height<mx(.04f,.48f*j->height)||height>1.48f*j->height||
+     length(error[0])>.245f||length(error[1])>.245f||
+     length(v1)<.35f*j->reach||length(v1)>1.45f*j->reach){
+   detach_panel(j);continue;
+  }
+  V base=nd[r[3]].v,dx=divide(sub(nd[r[4]].v,base),width);
+  V spin=unproject(frame,(V){dot(sub(sub(nd[r[5]].v,base),mul(dx,offset)),frame.z)/height,
+                              -dot(dx,frame.z),dot(dx,frame.y)});
+  V force=ZERO,torque=ZERO;
+  for(int k=0;k<2;k++){
+   V arm=sub(goal[k],frame.o),vel=add(base,cross(spin,arm));
+   V f=add(mul(error[k],310000),mul(sub(vel,nd[r[k]].v),630));
+   f=mul(f,mn(1,19500/mx(1,length(f))));
+   load(r[k],f);force=add(force,f);torque=add(torque,cross(arm,f));
+  }
   float angle=swing_atan(dot(axis,cross(v0,v1)),dot(v0,v1));
-  j->omega+=mn(1,200*s.dt)*(clip((angle-j->angle)*s.hz,-45,45)-j->omega);
+  V relative=sub(sub(nd[r[2]].v,nd[r[0]].v),cross(spin,sub(nd[r[2]].p,nd[r[0]].p)));
+  float rate=dot(cross(axis,v1),relative)/mx(.001f,dot(v1,v1));
+  j->omega+=mn(1,200*s.dt)*(clip(rate,-45,45)-j->omega);
   j->angle=angle;
   /* Powered handle, damped stops and passive lift on a released bonnet. */
-  V tangent[50];float inertia=0,gravity=0;
+  V tangent[50];float inertia=0,gravity=0;int separated=0;
   for(int k=0;k<j->count;k++){
    DriveNode *n=nd+j->nodes[k];V d=tangent[k]=cross(axis,sub(n->p,nd[r[0]].p));
+   if(length(d)>2.25f*j->reach+.35f)separated=1;
    inertia+=n->mass*dot(d,d);gravity+=n->mass*d.z*s.gravity;
   }
+  if(separated){react(r,frame,force,torque,width,height,offset);detach_panel(j);continue;}
   inertia=mx(.25f,inertia);
   float accel=-1.25f*j->omega;
   if(j->mode<=2)accel=clip(100*((j->mode==1?j->stop:0)-angle)-19*j->omega-gravity/inertia,-125,125);
@@ -141,8 +178,10 @@ static void hinge_forces(void){
   if(angle>j->stop)accel+=-1400*(angle-j->stop)-44*mx(0,j->omega);
   accel=clip(accel,-1800,1800);
   for(int k=0;k<j->count;k++){
-   int id=j->nodes[k];couple(id,r[3+(k&1)],mul(tangent[k],nd[id].mass*accel));
+   int id=j->nodes[k];V f=mul(tangent[k],nd[id].mass*accel);
+   force=add(force,f);torque=add(torque,cross(sub(nd[id].p,frame.o),f));load(id,f);
   }
+  react(r,frame,force,torque,width,height,offset);
   if(j->mode==2&&ab(angle)<.012f&&ab(j->omega)<.22f&&j->age>.05f){
    for(int k=0;k<j->nc;k++){
     int h=j->crossing[k];DriveBeam *a=links+h;disengaged[h]=0;j->resume[k]=a->rest;

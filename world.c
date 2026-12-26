@@ -92,7 +92,9 @@ static float in[64],pose[6*N],state[32+8*W],ctrl[5];
 static unsigned char broken[B],nearby[N][(N+7)/8];
 static int nt,nw,nbars,nrail,nact,nramp,nland,stage,self,nbase;
 static unsigned seen_breaks,wall_hits,self_hits,floor_hits,mesh_hits;
-static float wall,kg;
+static float wall,kg,vehicle_mass;
+static unsigned char attached[N];
+unsigned char *lab_attached(void){return attached;}
 static float gstep;
 static int substeps;
 static V impact_sum;
@@ -158,7 +160,7 @@ int lab_begin(int nodes,int beams,int fixed,int hz,float gravity){
  wall_hits=self_hits=floor_hits=mesh_hits=seen_breaks=0;kg=0;
  for(int i=0;i<=beams;i++)family_broken[i]=0;
  for(int i=0;i<nodes;i++)for(int j=0;j<(nodes+7)/8;j++)nearby[i][j]=0;
- for(int i=0;i<nodes;i++){position_error[i]=ZERO;contact_age[i]=closing[i]=0;last_surface[i]=-1;}
+ for(int i=0;i<nodes;i++){attached[i]=1;position_error[i]=ZERO;contact_age[i]=closing[i]=0;last_surface[i]=-1;}
  gstep=0;stage=1;return 0;
 }
 static int idx(float x,int max){return x>=0&&x<max&&x==(float)(int)x;}
@@ -259,7 +261,7 @@ int lab_start(float speed,float lift,float wall_distance,int self_collision){
      w->spinInertia+=nd[i].mass*dot(d,d);
    }
  }
- wall=wall_distance;self=self_collision;wheel_hits=close_ticks=0;init_wells();
+ vehicle_mass=kg;wall=wall_distance;self=self_collision;wheel_hits=close_ticks=0;init_wells();
  motor.current=motor.ngears?1:0;motor.av=motor.idle/RPM;
  boxes=0;
  for(int i=0;i<s.nn;i++)closeFaces[i].count=-1;
@@ -295,7 +297,10 @@ static float engineTorque(float rpm){
  }
  return motor.curve[motor.ncurve-1][1];
 }
-static int driven(const Wheel *w){return w->ratio!=0&&(w->shaft<0||!links[w->shaft].broken);}
+static int mounted(const Wheel *w){
+ return attached[w->a]&&attached[w->b]&&(w->arm<0||attached[w->arm]);
+}
+static int driven(const Wheel *w){return mounted(w)&&w->ratio!=0&&(w->shaft<0||!links[w->shaft].broken);}
 static void power(int request){
  float avg=0;int count=0;
  for(int j=0;j<nw;j++){
@@ -343,6 +348,7 @@ static void power(int request){
  motor.torque=clutch;
  for(int j=0;j<nw;j++){
    Wheel *w=wheels+j;
+   if(!mounted(w)){w->torque=0;continue;}
    float drive=0;
    if(driven(w)){
      drive=clutch*ratio*w->ratio*.95f/count;
@@ -400,6 +406,36 @@ static void actuate(void){
    load(r->a,f);load(r->b,mul(f,k-1));load(r->c,mul(f,-k));
  }
 }
+/* Follow the largest connected assembly. Detached bodies still collide,
+ * but their motion must not steer the camera, speedometer or gearbox.
+ * Rebuild only on fractures, including the pivots of open closures. */
+static int parent[N];
+static float mass_sum[N];
+static int root_of(int i){
+ while(i!=parent[i]){parent[i]=parent[parent[i]];i=parent[i];}
+ return i;
+}
+static void join_parts(int a,int b){
+ a=root_of(a);b=root_of(b);if(a==b)return;
+ if(mass_sum[a]<mass_sum[b]){int t=a;a=b;b=t;}
+ parent[b]=a;mass_sum[a]+=mass_sum[b];
+}
+static void find_vehicle(void){
+ for(int i=0;i<s.nn;i++){parent[i]=i;mass_sum[i]=nd[i].mass;}
+ for(int i=0;i<s.nb;i++)if(!links[i].broken&&!disengaged[i])join_parts(links[i].a,links[i].b);
+ for(int i=0;i<4;i++){
+   Joint *j=joint+i;
+   if(j->present&&j->mode!=5)for(int k=0;k<2;k++)join_parts(j->ref[k],j->ref[3+k]);
+ }
+ int body=0;
+ for(int i=1;i<s.nn;i++)if(parent[i]==i&&mass_sum[i]>mass_sum[body])body=i;
+ body=root_of(body);
+ vehicle_mass=0;
+ for(int i=0;i<s.nn;i++){
+   attached[i]=root_of(i)==body;
+   if(attached[i])vehicle_mass+=nd[i].mass;
+ }
+}
 static void damage(void){
  if(s.broken==seen_breaks)return;
  for(int i=0;i<s.nb;i++)if(links[i].broken&&family[i])family_broken[family[i]]=1;
@@ -412,7 +448,7 @@ static void damage(void){
    int a=mats[links[i].a].wheel;
    if(a>=0&&a==mats[links[i].b].wheel)wheels[a].flat=1;
  }
- seen_breaks=s.broken;
+ find_vehicle();seen_breaks=s.broken;
 }
 
 /* Mesh contact uses barycentric weights. Dynamic faces receive the opposite
@@ -598,7 +634,31 @@ static void field_contact(int i,V p,float skin){
  float d=(z-p.z)*n.z+skin;
  if(d>0){road(i,n,d,grip);mesh_hits++;}
 }
+/* The compliant contact handles light scrapes. At the compression limit
+ * enforce a unilateral stop. Project only the excess penetration and remove
+ * inward velocity without turning the overlap into a launch spring. */
+static void barrier(int i,V n,float gap,float skin,float mu){
+ const float stop=-.012f;
+ if(gap<stop){
+   DriveNode *a=nd+i;
+   a->p=add(a->p,mul(n,stop-gap));position_error[i]=ZERO;
+   float vn=dot(n,a->v);
+   if(vn<0){
+     V t=sub(a->v,mul(n,vn));
+     float f=mn(1,mu*mats[i].mu*(-vn)/(length(t)+.00001f));
+     a->v=mul(t,1-f);
+     impact_sum=add(impact_sum,mul(n,-vn*a->mass/mx(kg,1)));
+     if(mats[i].glass&&-vn>5.5f)lab_fail(mats[i].glass);
+     if(mats[i].wheel<0&&-vn>1.5f){
+       shock=mx(shock,-vn);closing[i]=mx(-vn,contact_age[i]>0?closing[i]:0);contact_age[i]=.13f;
+     }
+   }
+   gap=stop;
+ }
+ road(i,n,skin-gap,mu);
+}
 static void faceContact(int i,V p,float skin,Terrain *t){
+ p=nd[i].p;
  float d=dot(t->normal,sub(p,t->p[0])),w[3];
  if(d>=skin||d<-.15f||!bary(p,t->p[0],t->p[1],t->p[2],w))return;
  /* Reject the far side of a thin obstacle. A new triangle can accept an
@@ -609,7 +669,7 @@ static void faceContact(int i,V p,float skin,Terrain *t){
    if(old<-.002f&&(prev<0||dot(land[prev].normal,t->normal)<.85f))return;
  }
  last_surface[i]=id;
- road(i,t->normal,mn(skin-d,.045f),t->mu);mesh_hits++;
+ barrier(i,t->normal,d,skin,t->mu);mesh_hits++;
 }
 /* Each list covers a 50 cm cube with an extra 15 cm on each side.
    Overflow uses direct traversal without dropping a contact. */
@@ -692,7 +752,7 @@ static void contact(void){
    if(mats[i].kind!=2||mats[i].wheel<0||!patch[mats[i].wheel]){
      if(gstep>0)field_contact(i,p,skin);else if(p.z<skin){road(i,(V){0,0,1},skin-p.z,1);floor_hits++;}
    }
-   if(wall>0&&ab(p.x)<24+skin&&p.z<1.97f+skin&&p.y<skin-wall&&p.y> -wall-.66f){road(i,(V){0,1,0},skin-p.y-wall,.55f);wall_hits++;}
+   if(wall>0&&ab(p.x)<24+skin&&p.z<1.97f+skin&&p.y<skin-wall&&p.y> -wall-.66f){barrier(i,(V){0,1,0},p.y+wall,skin,.55f);wall_hits++;}
    if(boxes)staticContact(i,p,skin);
  }
  int period=(int)mx(1,s.hz/2000);
@@ -738,10 +798,10 @@ int lab_step(int ticks,float throttle,float steering,float brake,float park,int 
    if(!(s.steps&7)){
      V speed=ZERO;
      for(int i=0;i<s.nn;i++){
-       speed=add(speed,mul(nd[i].v,nd[i].mass));
+       if(attached[i])speed=add(speed,mul(nd[i].v,nd[i].mass));
        if(contact_age[i]>0)contact_age[i]-=8*s.dt;
      }
-     road_speed=sq(speed.x*speed.x+speed.y*speed.y)/mx(1,kg);
+     road_speed=sq(speed.x*speed.x+speed.y*speed.y)/mx(1,vehicle_mass);
      monitor();
    }
    actuate();hinge_forces();drive_forces(&s);damage();
@@ -766,9 +826,10 @@ unsigned char *lab_broken(void){for(int i=0;i<s.nb;i++)broken[i]=(unsigned char)
 float *lab_status(void){
  V p=ZERO,v=ZERO;float lowest=1e30f;
  for(int i=0;i<s.nn;i++){
+   if(!attached[i])continue;
    p=add(p,mul(nd[i].p,nd[i].mass));v=add(v,mul(nd[i].v,nd[i].mass));lowest=mn(lowest,nd[i].p.z);
  }
- p=divide(p,mx(kg,.0001f));v=divide(v,mx(kg,.0001f));
+ p=divide(p,mx(vehicle_mass,.0001f));v=divide(v,mx(vehicle_mass,.0001f));
  state[0]=s.steps*s.dt;state[1]=p.x;state[2]=p.y;state[3]=p.z;state[4]=v.x;state[5]=v.y;state[6]=v.z;
  state[7]=3.6f*sq(v.x*v.x+v.y*v.y);state[8]=motor.av*RPM;state[9]=(float)motor.current;
  state[10]=(float)s.broken;state[11]=(float)wall_hits;state[12]=(float)self_hits;state[13]=(float)floor_hits;

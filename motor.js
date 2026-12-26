@@ -154,14 +154,26 @@ export class Motor{
    
    this.separate=this.shell.children.map(s=>require('./skin').bindPart(m,s.geometry,s.userData.zone));
    this.deform=this.shell.children.map((s,i)=>this.separate[i]||bodyBinding(m,s.geometry));this.delta=new Float32Array(3*m.base);
-   this.supports=Array.from({length:m.base},()=>[]);
-   m.beams.forEach(([a,b],k)=>{if(a<m.base&&b<m.base){
-    this.supports[a].push([b,k]);this.supports[b].push([a,k])
-   }});
    this.skinDelta=this.delta.slice();
+   // Cache neighbours in the undeformed shell. Torn fragments stop
+   // contributing to the shared skin, even if internally well braced.
+   const hull=m.nodes.slice(0,m.base).map((n,i)=>i).filter(i=>/^(?:fc|ch|bc|sp|roof)/i.test(m.nodes[i].id));
+   this.supports=hull.map(i=>{
+     const [x,y,z]=m.nodes[i].p;
+     const near=hull.filter(j=>i!==j).map(j=>{
+       const [a,b,c]=m.nodes[j].p;
+       return [j,(a-x)**2+(b-y)**2+(c-z)**2]
+     }).sort((a,b)=>a[1]-b[1]);
+     return {i,near}
+   });
    this.anchors=[[.7,1,.5],[-.7,1,.5],[.7,-1,.5],[-.7,-1,.5]].map(([x,y,z])=>m.nodes.slice(0,m.base).map(({p:[u,v,w]},i)=>[(x-u)**2+(y-v)**2+(z-w)**2,i]).filter(x=>/^ch\d/.test(m.nodes[x[1]].id)).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>x[1]));
   }
-  const mid=(group,rest)=>group.reduce((p,i)=>p.add(rest?new V(...m.nodes[i].p):vec(pose,i)),new V()).multiplyScalar(1/group.length);
+  const active=sim?.attached;
+  const mid=(group,rest)=>{
+   const keep=active?group.filter(i=>active[i]):group;
+   const ids=keep.length?keep:group;
+   return ids.reduce((p,i)=>p.add(rest?new V(...m.nodes[i].p):vec(pose,i)),new V()).multiplyScalar(1/ids.length)
+  };
   const frame=rest=>{
    let [a,b,c,d]=this.anchors.map(g=>mid(g,rest)),x=a.clone().add(c).sub(b).sub(d).normalize(),y=a.clone().add(b).sub(c).sub(d),z=new V().crossVectors(x,y).normalize();y.crossVectors(z,x);
    return new T.Matrix4().makeBasis(x,y,z).setPosition(a.add(b).add(c).add(d).multiplyScalar(.25));
@@ -169,30 +181,39 @@ export class Motor{
   let tf=frame(false).multiply(frame(true).invert());tf.decompose(this.shell.position,this.shell.quaternion,this.shell.scale);
   const inv=tf.invert();
   for(let j=0;j<m.base;j++){let dp=vec(pose,j).applyMatrix4(inv).sub(new V(...m.nodes[j].p));dp.toArray(this.delta,j*3)}
-  this.wells.forEach((w,i)=>place(w,this.rims[i],pose,inv));
+  this.wells.forEach((w,i)=>{
+   place(w,this.rims[i],pose,inv);
+   w.detached=!!active&&(!active[w.i]||!active[w.j])
+  });
   let torn=sim?.state[10]>0;
-  // A broken or dangling beam is not a skin weight. Detached nodes can
-  // keep flying in the simulation without stretching a painted triangle
-  // across the map. Hinge motion is handled separately in skin.js.
+  // Interpolate compression across a tear from surviving neighbours.
+  // Local displacement limits scale with their spacing, so an isolated
+  // point cannot turn a small triangle into a long spike.
   if(torn){
    this.skinDelta.set(this.delta);
-   for(let j=0;j<m.base;j++){
-    const i=3*j,links=this.supports[j];
-    let count=0,x=0,y=0,z=0;
-    for(const [other,k] of links){
-      if(sim.broken[k])continue;
-      count++;x+=this.delta[other*3];y+=this.delta[other*3+1];z+=this.delta[other*3+2]
+   for(const {i,near} of this.supports){
+    const src=m.nodes[i].p,lo=3*i,gone=active&&!active[i];
+    let x=0,y=0,z=0,sum=0,nearest=0,count=0;
+    for(const [j,d2] of near){
+     if(active&&!active[j])continue;
+     if(!count)nearest=Math.sqrt(d2);
+     const p=m.nodes[j].p,k=3*j,w=1/(d2+.025),crush=gone ? .72 : 0;
+     const dx=this.delta[k]+crush*(p[0]-src[0]);
+     const dy=this.delta[k+1]+crush*(p[1]-src[1]);
+     const dz=this.delta[k+2]+crush*(p[2]-src[2]);
+     const scale=w*Math.min(1,1.12/(Math.hypot(dx,dy,dz)||1));
+     x+=scale*dx;y+=scale*dy;z+=scale*dz;sum+=w;
+     if(++count===8)break
     }
-    const bound=count<3?.16:.48,denom=Math.max(1,count);
-    x/=denom;y/=denom;z/=denom;
-    let dx=this.delta[i]-x,dy=this.delta[i+1]-y,dz=this.delta[i+2]-z;
-    const t=Math.min(1,bound/(Math.hypot(dx,dy,dz)||1));
+    sum=sum||1;x/=sum;y/=sum;z/=sum;
+    const dx=this.delta[lo]-x,dy=this.delta[lo+1]-y,dz=this.delta[lo+2]-z;
+    const t=gone?0:Math.min(.91,(.045+.49*nearest)/(Math.hypot(dx,dy,dz)||1));
     x+=t*dx;y+=t*dy;z+=t*dz;
-    const travel=Math.min(1,.84/(Math.hypot(x,y,z)||1));
-    this.skinDelta.set([x*travel,y*travel,z*travel],i)
+    const travel=Math.min(1,1.06/(Math.hypot(x,y,z)||1));
+    this.skinDelta[lo]=x*travel;this.skinDelta[lo+1]=y*travel;this.skinDelta[lo+2]=z*travel;
    }
   }
-  this.deform.forEach((f,i)=>f(torn&&!this.separate[i]?this.skinDelta:this.delta));
+  this.deform.forEach((f,i)=>f(torn&&!this.separate[i]?this.skinDelta:this.delta,sim?.panelData));
   for(const part of this.shell.children){
     const g=part.geometry,changed=clearWells(g,this.wells);
     if(torn||changed)g.computeVertexNormals();

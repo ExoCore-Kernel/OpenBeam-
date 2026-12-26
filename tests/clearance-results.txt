@@ -1,6 +1,6 @@
 Loaded and settled 5 presets for 0.1 s each
 steering max sampled chassis node overlap 0.00 mm, broken beams 0 wheel impulses 0
 2 m drop max sampled chassis node overlap 0.00 mm, broken beams 0 wheel impulses 480
-75 km/h max sampled chassis node overlap 0.00 mm, broken beams 76 wheel impulses 31869
-105 km/h max sampled chassis node overlap 0.00 mm, broken beams 118 wheel impulses 27347
+75 km/h max sampled chassis node overlap 0.00 mm, broken beams 64 wheel impulses 26157
+105 km/h max sampled chassis node overlap 0.00 mm, broken beams 140 wheel impulses 23145
 Self-collision switch passed

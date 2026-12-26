@@ -2,9 +2,9 @@ Hinges located in all 5 presets
 Panel angles in degrees 66.0 64.0 64.0 76.0
 Closed, latched, zero broken beams and no component faults
 Left door opened, swung free, and re-latched independently
-75 km/h impact, peak bonnet angle 75.9 degrees, broken latch refused to relock
+75 km/h impact, peak bonnet angle 72.9 degrees, broken latch refused to relock
 Reset and unsupported models passed
-Pre-opened doors and boot came off their stops in a wall impact -1.1 0.1 -2.8
-d6l released independently under a local 60 N s impulse after 0.5 s 49.6 degrees
-d6r released independently under a local 60 N s impulse after 0.5 s 49.7 degrees
-t4 released independently under a local 60 N s impulse after 0.5 s 47.5 degrees
+Pre-opened doors and boot came off their stops in a wall impact -1.4 -1.7 -5.7
+d6l released independently under a local 60 N s impulse after 0.5 s 49.9 degrees
+d6r released independently under a local 60 N s impulse after 0.5 s 50.0 degrees
+t4 released independently under a local 60 N s impulse after 0.5 s 48.5 degrees

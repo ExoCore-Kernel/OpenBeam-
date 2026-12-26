@@ -28,7 +28,8 @@ function course(){
    add(post,12+2.4*(j%2?1:-1),-14-j*15,.675,0xff6515)
  }
  for(let j=0;j<11;j++)box(24,-30-1.45*j,6,.37,.06+.011*j,0x535966);
- for(let j=0;j<9;j++)box(0,-170-j*.22,8,.22,2.6,0xb9bab7);
+ // One solid block. Internal faces between slabs trap deeply loaded nodes.
+ box(0,-170.88,8,1.98,2.6,0xb9bab7);
  for(let side of [-1,1])for(let j=0;j<15;j++)box(side*37,-13*j+9,1,12.96,.94,j%3?0xd9dbd0:0xe9511c);
  for(let j=0;j<8;j++)box(-59+j*16,51,15.85,2,3.5+j%4*1.8,j%2?0xc4c9d0:0x626d7d);
  return {course:true,rows:[],sx:0,sy:0,step:1,lift:.03,base:0,shapes,height:()=>0,collider:()=>rows,spawn(){},update(){}}

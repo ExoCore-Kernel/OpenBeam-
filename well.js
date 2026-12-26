@@ -49,6 +49,7 @@ function clearWells(g,wheels){
  const v=g.attributes.position.array;
  let count=0;
  for(const w of wheels){
+  if(w.detached)continue;
   const {x:cx,y:cy,z:cz}=w.center,{x:u,y:b,z:d}=w.axis;
   const width=w.half*1.13+.006,radius=w.radius+.008,limit=width*width+radius*radius;
   for(let k=0;k<v.length;k+=3){
@@ -56,7 +57,7 @@ function clearWells(g,wheels){
    if(x*x+y*y+z*z>=limit)continue;
    const dot=x*u+y*b+z*d,side=width-Math.abs(dot);
    if(side<=0)continue;
-   const rx=x-dot*u,ry=y-dot*b,rz=z-dot*d,rr=rx*rx+ry*ry;
+   const rx=x-dot*u,ry=y-dot*b,rz=z-dot*d,rr=rx*rx+ry*ry+rz*rz;
    if(rr>=radius*radius)continue;
    const r=Math.sqrt(rr),depth=radius-r;
    // Open the arch at the shoulder. Interior panels move inboard.

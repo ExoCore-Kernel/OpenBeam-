@@ -13,13 +13,13 @@ The dashboard reads speed, gear, RPM and coolant temperature from the simulation
 
 ## Latches, tyres and damage
 
-On the Monster, keys 1–4 operate the bonnet, left door, right door and boot. H opens or closes all four. Hold Shift with a number to release an individual latch. Use **Panels** on touch devices. The angle indicators come from the simulated joints. A broken latch stays broken until reset. The hinge can still hold the panel to the body.
+On the Monster, keys 1–4 operate the bonnet, left door, right door and boot. H opens or closes all four. Hold Shift with a number to release an individual latch. Use **Panels** on touch devices. The angle indicators come from the simulated joints. A broken latch stays broken until reset. A broken latch allows a panel to swing. A severe impact can tear the panel off its hinges. The panel then shows **Detached** until you reset.
 
 Choose **Crash test** for a fresh 75 km/h approach to a wall. Press T or use the time control for quarter speed. **Skid demo** starts a scripted drive. Press a driving key to take over. To crash with a panel open, open it during Freeroam and drive into a barrier. R or **Reset** repairs the vehicle.
 
 **Workshop** has manual failure tests, individual tyre punctures, gear selection, differential ratio and cold tyre pressure. A failed engine stops producing torque. A damaged radiator can leak coolant and cause overheating. Loaded tyres generate smoke and marks when sliding. Damage, glass effects, temperature, steering, contact forces and sound are approximations.
 
-Keep self-collision enabled for wheel and chassis contact. The visual mesh also moves away from the tyre envelope. The [clearance tests](../tests/clearance-results.txt) check selected nodes at intervals. Severe deformation and nonstandard wheels can still produce clipping. The [stability tests](../tests/stability.js) cover steering under power, 10 km/h pole impacts and independent pane damage. See the [hinge](../tests/hinge-results.txt), [damage](../tests/damage-results.txt) and [five-configuration](../tests/vehicle-results.txt) test runs.
+Keep self-collision enabled for wheel and chassis contact. The visual mesh also moves away from the tyre envelope. The [clearance tests](../tests/clearance-results.txt) check selected nodes at intervals. Severe deformation and nonstandard wheels can still produce clipping. The [practice wall tests](../tests/wall-results.txt) include a full-throttle run from the Freeroam start. After a crash, the camera and speedometer follow the largest connected part of the vehicle. Loose parts still move and collide. The [stability tests](../tests/stability.js) cover steering under power, 10 km/h pole impacts and independent pane damage. See the [hinge](../tests/hinge-results.txt), [damage](../tests/damage-results.txt) and [five-configuration](../tests/vehicle-results.txt) test runs.
 
 ## Import vehicles
 

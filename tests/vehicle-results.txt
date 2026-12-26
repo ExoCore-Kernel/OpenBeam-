@@ -1,6 +1,6 @@
-{"config":"rm_monster/Club_RWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":8.073,"brakeKmh":4.026,"impactBroken":76,"skipped":{}}
-{"config":"rm_monster/Road_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":9.471,"brakeKmh":4.712,"impactBroken":76,"skipped":{}}
-{"config":"rm_monster/Sport_RWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":11.469,"brakeKmh":5.72,"impactBroken":76,"skipped":{}}
-{"config":"rm_monster/Sprint_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":24.81,"brakeKmh":16.161,"impactBroken":76,"skipped":{}}
-{"config":"rm_monster/Track_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":17.377,"brakeKmh":8.827,"impactBroken":76,"skipped":{}}
+{"config":"rm_monster/Club_RWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":8.073,"brakeKmh":4.026,"impactBroken":64,"skipped":{}}
+{"config":"rm_monster/Road_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":9.471,"brakeKmh":4.712,"impactBroken":64,"skipped":{}}
+{"config":"rm_monster/Sport_RWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":11.469,"brakeKmh":5.72,"impactBroken":64,"skipped":{}}
+{"config":"rm_monster/Sprint_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":24.81,"brakeKmh":16.161,"impactBroken":64,"skipped":{}}
+{"config":"rm_monster/Track_AWD.pc","parts":2,"missing":0,"nodes":555,"beams":2865,"triangles":900,"idleBroken":0,"psi":"27.70/26.07/27.70/26.07","driveKmh":17.377,"brakeKmh":8.827,"impactBroken":64,"skipped":{}}
 Finished 5 of 5

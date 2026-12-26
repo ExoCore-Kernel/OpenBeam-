@@ -28,6 +28,7 @@ class Engine{
     const memory=a.memory.buffer;
     this.pose=new Float32Array(memory,a.lab_pose(),n*6);
     this.broken=new Uint8Array(memory,a.lab_broken(),b);
+    this.attached=a.lab_attached?new Uint8Array(memory,a.lab_attached(),n):null;
     this.state=new Float32Array(memory,a.lab_status(),32+m.wheels.length*8);
     this.inputs={};require('./damage').watch(this);require("./panels").attach(this);this.api.lab_panel_status();
     return this;

@@ -17,7 +17,7 @@ DRIVE_API int lab_start(float speed_mps,float lift,float wall_distance,int self_
 /* After start, before stepping, put a single record from panels.js into lab_buffer.
   * Slots 0..3 are bonnet, left door, right door, boot. Command 0 closes, 1 opens,
   * 2 unlatches. Status gives 4 angles (degrees), 4 modes, then 4 rates (rad/s).
-  * Modes are -1 absent, 0 latched, 1 open, 2 closing, 3 broken, 4 free. */
+  * Modes are -1 absent, 0 latched, 1 open, 2 closing, 3 broken latch, 4 free, 5 detached. */
 DRIVE_API int lab_panel(int index);
 DRIVE_API int lab_panel_command(int index,int mode);
 DRIVE_API float *lab_panel_status(void);
@@ -26,6 +26,7 @@ DRIVE_API float *lab_field(float x,float y,float metres,float friction);
 DRIVE_API float *lab_pose(void); /* x,y,z,vx,vy,vz per node */
 DRIVE_API float *lab_status(void); /* see engine.js */
 DRIVE_API unsigned char *lab_broken(void);
+DRIVE_API unsigned char *lab_attached(void); /* main assembly membership per node */
 DRIVE_API double lab_ray(float ox,float oy,float oz,float dx,float dy,float dz,double limit);
 /* After start, register a pair of mounts. Fraction is the strain threshold for a sustained impact.
  * Bits 0 and 1 are engine and radiator. See damage.js for the other bits. */

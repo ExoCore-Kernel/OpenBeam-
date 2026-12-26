@@ -1,0 +1,4 @@
+Wheel clearance projection passed
+Short approach 149.8 km/h, peak intrusion 12.00 mm, residual energy 480 J
+Short approach 195.0 km/h, peak intrusion 12.00 mm, residual energy 3210 J
+Freeroam from rest 157.9 km/h, peak intrusion 11.99 mm, residual energy 1654 J

@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 args=(-O3 -std=c11 -ffp-contract=off -fno-fast-math -fno-math-errno -ffreestanding -nostdlib -DDRIVE_FREESTANDING)
-api=(lab_panel lab_panel_status lab_panel_command lab_begin lab_buffer lab_put lab_start lab_step lab_pose lab_status lab_broken lab_watch lab_wheel_contacts lab_fail lab_puncture lab_impulse lab_ray lab_field)
+api=(lab_panel lab_panel_status lab_panel_command lab_begin lab_buffer lab_put lab_start lab_step lab_pose lab_status lab_broken lab_attached lab_watch lab_wheel_contacts lab_fail lab_puncture lab_impulse lab_ray lab_field)
 wasmflags=()
 for a in "${api[@]}";do wasmflags+=("-Wl,--export=$a");done
 cc="${CLANG:-clang}"

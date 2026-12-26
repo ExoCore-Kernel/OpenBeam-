@@ -26,8 +26,16 @@ function bindPart(m,g,name){
   for(let j=0;j<n;j++){idx[start+j]=list[j][1];sum+=weights[start+j]=1/(list[j][0]+.018)**1.45}
   for(let j=0;j<n;j++)weights[start+j]/=sum
  }
- return delta=>{
-  for(let k of nodes)k.now.fromArray(delta,3*k.i).clampLength(0,a.includes(k)&&k!==a[2] ? .66 : 2.95).add(k.p);
+ const panel=['bonnet','doorL','doorR','boot'].indexOf(name);
+ return (delta,status)=>{
+  // A detached closure is its own body. Apply its displacement as a
+  // rigid transform, keeping only small local dents on the moving part.
+  const loose=panel>=0&&status?.[panel+4]===5;
+  for(let k of nodes){
+   k.now.fromArray(delta,3*k.i);
+   if(!loose)k.now.clampLength(0,a.includes(k)&&k!==a[2] ? .66 : 2.95);
+   k.now.add(k.p)
+  }
   rot.copy(basis(...a.map(k=>k.now))).multiply(inverse);
   if(rot.determinant()<.1)rot.identity();
   normalMat.setFromMatrix4(rot);
