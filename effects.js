@@ -55,9 +55,9 @@ class Effects{
   const s=sim.state,dt=Math.min(.1,s[0]-this.now),bits=s[20]|0,changed=bits&~this.failed;
   this.now=s[0];this.failed=bits;
   const r=()=>this.random(),at=(x,y,z)=>new V(x,y,z).applyQuaternion(motor.shell.quaternion).add(motor.shell.position);
-  for(let i=0;i<4;i++){
+  for(let i=0;i<Math.min(4,sim.model.wheels.length);i++){
     let k=slide(s,i),pivot=motor.rims[i].position,h=s[37+i*8];
-    if(k<.065){this.prev[i]=null;continue}
+    if(k<.105||s[7]<4&&Math.abs(s[32+i*8])*h<5){this.prev[i]=null;continue}
     // Only mark a load-bearing patch. A free-spinning airborne wheel has no sliding work.
     let p=pivot.clone();p.z-=h-.018;
     if(dt>0&&s[7]>9&&!(bits&1))this.strip(i,p);else if(s[7]<=9||(bits&1))this.prev[i]=null;
@@ -65,7 +65,7 @@ class Effects{
     while(this.tick[i]>=1){
       this.tick[i]--;
       let q=p.clone().add(new V(r()*.18-.09,r()*.18-.09,.075+r()*.06));
-      this.puff(q,new V((r()-.5)*.78+s[4]*.08,(r()-.5)*.78+s[5]*.08,.4+r()*.62),.39+r()*.26,.42+.32*k,1.25+r()*.97,0);
+      this.puff(q,new V((r()-.5)*.78+s[4]*.08,(r()-.5)*.78+s[5]*.08,.4+r()*.62),.39+r()*.26,.24+.21*k,.82+r()*.8,0);
     }
   }
   if(bits&3){
@@ -79,7 +79,9 @@ class Effects{
   for(let [n,x,y,z] of [[2,0,-1.17,1.28],[3,.76,.23,1.04],[4,-.76,.23,1.04],[5,0,.42,1.26],[6,.68,.89,1.05],[7,-.68,.89,1.05],[8,.53,-2.18,.81],[9,-.53,-2.18,.81],[10,.55,2.35,.91],[11,-.55,2.35,.91]]){
    if(!(changed&(1<<n)))continue;
    for(let j=0;j<(n>=8?13:n===2?15:48)&&this.chips.length<240;j++){
-    let o=at(x+(r()-.5)*(x?.07:1.19),y+(r()-.5)*(n<8?.46:.07),z+r()*.19);
+    const sample=sim.model.nodes.findIndex(q=>q.glass&&require('./damage').mask(q.glass)===(1<<n));
+    let o=sample<0?at(x+(r()-.5)*(x?.07:1.19),y+(r()-.5)*(n<8?.46:.07),z+r()*.19):
+      new V().fromArray(sim.pose,sample*6).add(new V(r()*.22-.11,r()*.28-.14,r()*.16-.08));
     this.chips.push({pos:o,v:new V(x*2+4*r()-2,3*r()-1.5+Math.max(-3,s[5]*.24),3*r()-1),size:.008+.024*r(),age:0,phase:r()*6})
    }
   }

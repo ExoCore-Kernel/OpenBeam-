@@ -48,10 +48,10 @@ header,.row,.metrics,.top,.tools,.badges{display:flex;align-items:center;gap:9px
 <div class="viewport" id="viewport"><canvas id="canvas" aria-label="Interactive three-dimensional node and beam view"></canvas>
 <div class="top"><div><h1 id="title">RM Monster</h1><div class="flag" id="flag">Loading physics</div></div>
 <select class="right" id="style" aria-label="Display mode"><option value="shell">Scenic</option><option value="frame">Beams</option><option value="strain">Strain</option><option value="dots">Nodes</option></select>
-<button id="cam" class="smallbtn" title="Toggle chase camera (C)" aria-pressed="false">Chase</button><button id="sound" class="smallbtn" title="Toggle audio (M)" aria-pressed="true">Sound on</button><button id="view" class="smallbtn" title="Reset camera">Recenter</button><button id="snap" class="smallbtn" title="Save a clean 1920 × 1080 photo">Photo</button></div>
+<button id="cam" class="smallbtn" title="Cycle camera (C)" aria-pressed="false">Chase</button><button id="sound" class="smallbtn" title="Toggle audio (M)" aria-pressed="true">Sound on</button><button id="view" class="smallbtn" title="Reset camera">Recenter</button><button id="snap" class="smallbtn" title="Save a clean 1920 × 1080 photo">Photo</button></div>
 <div id="cockpit"></div><div id="faults" role="status"></div>
 <div id="alert" hidden></div>
-<div class="badges"><span class="badge" id="nc"></span><span class="badge" id="bc"></span><span class="badge" id="weight"></span></div><div class="directions">Drag to orbit &nbsp;·&nbsp; Scroll to zoom</div>
+<div class="badges"><span class="badge" id="nc"></span><span class="badge" id="bc"></span><span class="badge" id="weight"></span></div><div class="directions">Right-drag to orbit &nbsp;·&nbsp; Scroll to zoom</div>
 </div>
 <div id="statusline"><div id="revbar"></div></div><section class="bottom">
 <div class="metrics"><div class="metric"><label>Speed</label><strong id="speed">0.0</strong><span>km/h</span></div>
@@ -82,7 +82,7 @@ header,.row,.metrics,.top,.tools,.badges{display:flex;align-items:center;gap:9px
 <button id="cinema">Run skid &amp; crash demo</button>
 <div id="controls"><button id="lights" title="Headlights (L)" aria-pressed="false">Lights</button><button id="full" title="Fullscreen (F)">Full screen</button></div>
 <div class="row"><button id="impact">75 km/h wall</button><button id="drop">2 m drop</button></div>
-<select id="hz" aria-label="Solver rate"><option value="8000">8,000 Hz · standard</option><option value="4000">4,000 Hz · faster</option><option value="16000">16,000 Hz · fine</option><option value="2000">2,000 Hz · experimental</option></select>
+<select id="hz" aria-label="Solver rate"><option value="8000">8,000 Hz · standard</option><option value="4000">4,000 Hz · 2 substeps</option><option value="16000">16,000 Hz · fine</option><option value="2000">2,000 Hz · 4 substeps</option></select>
 <p class="note"><label><input type="checkbox" id="self" checked>Self-collision</label></p>
 <p class="note" id="contact"></p></div>
 <div class="block" id="parts">

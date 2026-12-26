@@ -99,7 +99,10 @@ static void hinge_forces(void){
   int *r=j->ref;
   /* A hard impact knocks a panel off its open detent. */
   if((j->mode==1||j->mode==2)&&shock>5.0f)unlatch(j,4);
-  if(j->mode!=3&&((j->group&&family_broken[j->group])||length(sub(nd[r[6]].p,nd[r[7]].p))<j->span*(1-j->crush)))unlatch(j,3);
+  /* A concentrated blow to the latch can pop a lid, independently
+     of damage to the frame rails at the opposite end of the vehicle. */
+  int struck=contact_age[r[2]]>0&&closing[r[2]]>15;
+  if(j->mode!=3&&(struck||(j->group&&family_broken[j->group])||length(sub(nd[r[6]].p,nd[r[7]].p))<j->span*(1-j->crush)))unlatch(j,3);
   if(!j->mode){
    if(j->blend>0){
     float t=mn(1,s.dt/j->blend);

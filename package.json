@@ -10,7 +10,7 @@
   "scripts": {
     "test": "node tests/fleet.js",
     "build": "node bundle.js",
-    "test:physics": "node tests/hinges.js && node tests/clearance.js && node tests/damage.js && node tests/fleet.js",
+    "test:physics": "node tests/hinges.js && node tests/clearance.js && node tests/damage.js && node tests/stability.js && node tests/fleet.js",
     "test:hinges": "node tests/hinges.js"
   },
   "keywords": [],

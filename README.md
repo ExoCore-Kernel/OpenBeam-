@@ -19,12 +19,13 @@ For offline play, download and extract the repository ZIP, then open **OpenBeam.
 | Space | Handbrake |
 | 1 / 2 / 3 / 4 | Bonnet / left door / right door / boot |
 | H / Shift + 1–4 | Toggle all panels / unlatch one |
-| Drag / scroll / C | Orbit / zoom / chase camera |
-| L / M | Lights / sound |
+| Hold right mouse and drag / scroll | Orbit or look around / zoom outside |
+| C / V | Cycle cameras / toggle driver view |
+| L / Y / M | Headlights / time of day / sound |
 | T / P / R | Quarter speed / pause / repair and reset |
 | Esc | Return to menu or resume |
 
-On touchscreens, slide the left steering pad while holding **Gas** or **Brake**. Hold **P** for the handbrake. Tap **D** or **R** near a stop to change direction. **Panels** opens the latch controls and crash test. Drag the scene to orbit or pinch to zoom. **Options** controls touch input and rendering resolution.
+On touchscreens, slide the left steering pad while holding **Gas** or **Brake**. Hold **P** for the handbrake. Tap **D** or **R** near a stop to change direction. **Panels** opens the latch controls and crash test. Tap **Chase**, then **Driver** to sit behind the wheel. Drag the scene to look around or pinch to zoom outside. **Options** controls touch input and rendering resolution.
 
 ## Vehicle and map support
 

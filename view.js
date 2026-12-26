@@ -10,17 +10,31 @@ class View {
   let pointers=new Map(),gap=()=>lenDiff(...pointers.values());
   const lenDiff=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
   window.addEventListener('blur',()=>pointers.clear());window.addEventListener('resize',()=>pointers.clear());
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+  this.time=14;
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{
+   if(e.pointerType!=='touch'&&e.button!==2)return;
+   e.preventDefault();canvas.setPointerCapture(e.pointerId);
+   pointers.set(e.pointerId,[e.clientX,e.clientY])
+  };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
   canvas.onpointermove=e=>{
    if(!pointers.has(e.pointerId))return;
+   if(e.pointerType!=='touch'&&!(e.buttons&2)){pointers.delete(e.pointerId);return}
    const [x,y]=pointers.get(e.pointerId),old=pointers.size===2?gap():0;
    pointers.set(e.pointerId,[e.clientX,e.clientY]);
-   if(old)this.zoom=clamp(this.zoom*gap()/old,.15,5);
-   else{this.az-=(e.clientX-x)*.009;this.el=clamp(this.el+(e.clientY-y)*.008,-.18,1.54)}
+   if(this.driver){
+     if(!old){
+      this.headYaw=clamp((this.headYaw||0)+(e.clientX-x)*.006,-1.65,1.65);
+      this.headPitch=clamp((this.headPitch||0)+(e.clientY-y)*.006,-.63,.69)
+     }
+   }else if(old)this.zoom=clamp(this.zoom*gap()/old,.15,5);
+   else{
+    if(this.chase){this.az=this.liveAz??Math.PI;this.el=.225;this.chase=false}
+    this.az-=(e.clientX-x)*.009;this.el=clamp(this.el+(e.clientY-y)*.008,-.18,1.54)}
    redraw();
   };
-  canvas.addEventListener('wheel',e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.001),.15,5);redraw()},{passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();if(this.driver)return;this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.001),.15,5);redraw()},{passive:false});
   new ResizeObserver(redraw).observe(canvas);
  }
  reset(){this.lift=.39;this.az=2.112;this.el=.112;this.zoom=1}
@@ -35,7 +49,7 @@ class View {
    const width=Math.round(w*dpr),height=Math.round(h*dpr);
    if(width!==this.c.width||height!==this.c.height){this.c.width=width;this.c.height=height}
    ctx.setTransform(dpr,0,0,dpr,0,0);
-   if(!this.disabled&&style==='shell'&&model.model==='rm_monster'&&model.wheels.length===4&&model.base>10){
+   if(!this.disabled&&style==='shell'&&model.base>2&&sim?.api){
     try{
      if(!this.scenic)this.scenic=new Scenery(false,!!this.limit);
      const scale=this.limit?Math.min(1,this.limit/width):1;

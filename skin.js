@@ -27,11 +27,11 @@ function bindPart(m,g,name){
   for(let j=0;j<n;j++)weights[start+j]/=sum
  }
  return delta=>{
-  for(let k of nodes)k.now.fromArray(delta,3*k.i).add(k.p);
+  for(let k of nodes)k.now.fromArray(delta,3*k.i).clampLength(0,a.includes(k)&&k!==a[2] ? .66 : 2.95).add(k.p);
   rot.copy(basis(...a.map(k=>k.now))).multiply(inverse);
   if(rot.determinant()<.1)rot.identity();
   normalMat.setFromMatrix4(rot);
-  for(let k of nodes)k.d.copy(k.now).sub(tmp.copy(k.p).applyMatrix4(rot));
+  for(let k of nodes)k.d.copy(k.now).sub(tmp.copy(k.p).applyMatrix4(rot)).clampLength(0,.27);
   for(let i=0,b=0;i<src.length;i+=3){
     v.fromArray(src,i).applyMatrix4(rot);
     for(let j=0;j<n;j++,b++)v.addScaledVector(nodes[idx[b]].d,weights[b]);

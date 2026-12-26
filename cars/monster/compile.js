@@ -48,9 +48,14 @@ function adapt(m){
   const fixed=left?['ch24','ch7','ch68','ch63']:['ch23','ch8','ch67','ch64'];
   for(const n of [up,low])for(const k of fixed)link(n,k,930000,410,68000,139000);
   const tie='rack'+side;
-  add(tie,sign*.5,-1.49,.445,4,false);
-  for(const k of fixed)link(tie,k);
-  hydros.push([tie,back,{inputSource:'steering',factor:sign*.126,beamSpring:1670000,beamDamp:340,inRate:.44,outRate:.57,beamStrength:140000,beamDeform:95000}]);
+  // Brace the rack across the centreline. A tie mounted on one plane
+  // can toggle through it. Opposed steering arms resist knuckle inversion.
+  add(tie,sign*.31,-1.65,.445,7,false);
+  for(const k of [...fixed,...(left?['ch23','ch64']:['ch24','ch63'])])link(tie,k,2600000,710,79000,155000);
+  for(const [end,dir] of [[back,1],[front,-1]]){
+   const factor=Math.sqrt(1+dir*sign*2*.698*.16*Math.sin(.424)/(.698**2+.16**2))-1;
+   hydros.push([tie,end,{inputSource:'steering',factor,beamSpring:2240000,beamDamp:880,inRate:.265,outRate:.265,beamStrength:125000,beamDeform:88000}])
+  }
   link(rx,rx+s,4800000,160);
   for(const n of [rx,rx+s])for(const k of left?['ch13','ch21','ch33','ch37']:['ch14','ch22','ch34','ch38'])link(n,k,1430000,360,68000,135000);
   for(const [a,name,arm] of [[rx,'R'+side,left?'ch13':'ch14'],[ax,'F'+side,low]]){
@@ -67,7 +72,7 @@ function adapt(m){
  link('roofL','roofR');
  function panel(tag,list,mounts,latch){
   const ids=list.map(([id,...xyz])=>{add(id,...xyz,2.8);return id});cage(ids);
-  for(const [i,id] of ids.entries())for(const mount of mounts)link(id,mount,320000,63,19000,i===2?7500:53000,i===2?latch:'');
+  for(const [i,id] of ids.entries())for(const mount of mounts)link(id,mount,320000,63,19000,i===2?(tag==='bonnet'?21500:tag==='boot'?24500:7400):53000,i===2?latch:'');
   for(const i of [2,3])triangles.push([ids[0],ids[i],ids[i===2?3:1]])
  }
  panel('bonnet',[['h1rr',-.62,-1.44,1.098],['h1ll',.62,-1.44,1.098],['h5',0,-2.46,.85],['h4',.47,-2.23,.983],['h3',-.47,-2.23,.983],['h2',0,-1.67,1.11]],['ch59','ch60','ch61','ch62','ch1','ch3'],'hoodlatch');
@@ -76,7 +81,38 @@ function adapt(m){
   const sign=s==='l'?1:-1;
   panel('door'+s,[[1,.941,-.963,.34],[7,.941,-.963,1.055],[6,1.006,.285,.92],[12,1.01,.264,.33],[9,.79,-.516,1.47],[11,.79,.27,1.44],[4,1.065,-.3,.735]].map(([n,x,y,z])=>['d'+n+s,x*sign,y,z]),sign>0?['ch12','ch66','ch94','ch25','ch95']:['ch10','ch65','ch93','ch28','ch96'],'doorlatch_'+s.toUpperCase())
  }
- const car={slotType:'main',information:{authors:'Régis Meyssonnier / OpenBeam adaptation',name:'RM Monster Supercar'},nodes,beams,triangles,hydros,pressureWheels:wheels,
+ // Load-bearing samples on the actual panes, independent of the body skin.
+ // The door samples are members of their own hinged assembly.
+ const glazing={};
+ function pane(name,id,position,anchors){
+  add(id,...position,1.85);
+  glazing[id]=name;
+  for(const a of anchors.split(' '))link(id,a,225000,138,9500,48500)
+ }
+ for(const side of ['l','r']){
+  const sign=side==='l'?1:-1;
+  pane(side==='l'?'left':'right','d14'+side,[sign*.798,-.23,1.23],[1,7,6,9,11,4].map(k=>'d'+k+side).join(' '));
+  pane('windshield','ws'+side,[sign*.41,-1.12,1.319],'roofL roofR ch59 ch60 ch02 '+(sign===1?'fc15':'fc19'));
+  pane('rear','rs'+side,[sign*.36,.309,1.23],'bc1 bc3 ch95 ch96 ch29 ch30')
+ }
+ const openBeam={
+   mesh:'monster-v1',seat:[.405,-.21,1.278],glazing,
+   sensors:{
+    engine:[.245,'fc21 ch1','fc22 ch3'],radiator:[.164,'fc37 ch1','fc38 ch3'],
+    windshield:[.019,'roofL fc19','roofR fc15','wsl ch59','wsr ch60'],
+    rear:[.027,'rsl ch95','rsr ch96','bc1 ch96','bc3 ch95'],
+    left:[.012,'d7l d12l','d9l d6l','d14l d7l'],right:[.012,'d7r d12r','d9r d6r','d14r d7r'],
+    lampL:[.069,'fc34 ch59','fc26 ch68'],lampR:[.069,'fc33 ch60','fc25 ch67'],
+    tailL:[.072,'bc28 ch35'],tailR:[.072,'bc29 ch36']
+   },
+   panels:[
+    ['h1rr h1ll h5 ch60 ch59 ch3 ch59 fc21',-1,66,.163,'hoodlatch'],
+    ['d1l d7l d6l ch12 ch66 ch2 ch66 ch95',-1,64,.085,'doorlatch_L'],
+    ['d1r d7r d6r ch10 ch65 ch4 ch65 ch96',1,64,.085,'doorlatch_R'],
+    ['t1rr t1ll t4 bc3 bc1 ch26 ch29 bc7',1,76,.235,'trunklatch']
+   ].map((row,j)=>[...row,[...points.keys()].filter(k=>[/^h\d/,/^d\d+l$/,/^d\d+r$/,/^t\d/][j].test(k))])
+ };
+ const car={openBeam,slotType:'main',information:{authors:'Régis Meyssonnier / OpenBeam adaptation',name:'RM Monster Supercar'},nodes,beams,triangles,hydros,pressureWheels:wheels,
   refNodes:[['ref:','left:','back:','up:'],['ch4','ch2','ch27','ch93']],
   slots:[['type','default','description'],['rmDrive','rmRoad','Drive setup']]};
  const parts={rm_monster:car};
@@ -101,7 +137,7 @@ function adapt(m){
  const mod=await J.library([new File([pack],'RM-Monster.zip')]),presets={};
  for(const k of J.configKeys(mod,'rm_monster')){
   let v=J.assemble(mod,'rm_monster',k,false);
-  if(v.wheels.length!==4||v.act.length!==2||v.missing.length||v.notes.length||Object.keys(v.skipped).length)throw Error(k);
+  if(v.wheels.length!==4||v.act.length!==4||v.missing.length||v.notes.length||Object.keys(v.skipped).length)throw Error(k);
   presets[k]=v
  }
  fs.writeFileSync(path.join(__dirname,'RM-Monster.zip'),pack);

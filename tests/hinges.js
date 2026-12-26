@@ -33,7 +33,7 @@ for(let i=0;i<120;i++){advance(.01,{});peak=Math.max(peak,sim.panelData[0])}
 assert.equal(modes()[0],3);assert(peak>40&&peak<90);assert.equal(sim.panel(0,0),-2);
 console.log('75 km/h impact, peak bonnet angle',peak.toFixed(1),'degrees, broken latch refused to relock');
 sim.load(base,{self:true});assert.deepEqual(modes(),[0,0,0,0]);assert.equal(sim.panel(-1,0),-1);
-const other={...base,model:'other'};sim.load(other);assert.equal(sim.panels,0);assert.equal(sim.panel(1,1),-1);
+const other={...base,model:'other',rig:null};sim.load(other);assert.equal(sim.panels,0);assert.equal(sim.panel(1,1),-1);
 console.log('Reset and unsupported models passed');
 sim.load(base,{speed:75,wall:22,self:true});
 sim.panel(1,1);sim.panel(2,1);sim.panel(3,1);advance(.85,{});

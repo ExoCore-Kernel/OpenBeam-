@@ -2,7 +2,7 @@
 function records(m,scene={}){
   const e=m.engine;
   return [
-    m.nodes.map(n=>[...n.p,n.mass,n.mu,+n.col,+n.self,n.wheel,n.kind]),
+    m.nodes.map(n=>[...n.p,n.mass,n.mu,+n.col,+n.self,n.wheel,n.kind,require('./damage').mask(n.glass)]),
     m.beams,m.tris,m.bars,m.slides,m.act,m.wheels.map(w=>w.record),
     [[e.idle,e.max,e.inertia,e.friction,e.dynamic,e.reverse,e.clutch,+e.electric]],
     e.curve,e.gears.map(x=>[x]),scene.terrain||[]

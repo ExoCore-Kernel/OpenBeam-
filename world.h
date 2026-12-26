@@ -5,7 +5,8 @@
 extern "C" {
 #endif
 /* One scene per module. All data passed by copy, rows are float32 in SI units.
- * Call begin, then submit each numbered row via buffer and put, then start.
+ * Nodes can carry a glass damage bit in column 9. Lower tick rates use
+ * internal substeps at 8 kHz or above. Call begin, then submit each numbered row via buffer and put, then start.
  * The importer in import.js and the schema below define row order. */
 enum LabRow { LAB_NODE, LAB_BEAM, LAB_FACE, LAB_BAR, LAB_SLIDER, LAB_ACTUATOR,
               LAB_WHEEL, LAB_ENGINE, LAB_TORQUE, LAB_RATIO, LAB_TERRAIN };
@@ -26,7 +27,7 @@ DRIVE_API float *lab_pose(void); /* x,y,z,vx,vy,vz per node */
 DRIVE_API float *lab_status(void); /* see engine.js */
 DRIVE_API unsigned char *lab_broken(void);
 DRIVE_API double lab_ray(float ox,float oy,float oz,float dx,float dy,float dz,double limit);
-/* After start, register a pair of mounts. Fraction is absolute strain at failure.
+/* After start, register a pair of mounts. Fraction is the strain threshold for a sustained impact.
  * Bits 0 and 1 are engine and radiator. See damage.js for the other bits. */
 DRIVE_API int lab_watch(int bit,int a,int b,float fraction);
 DRIVE_API int lab_fail(int bits);

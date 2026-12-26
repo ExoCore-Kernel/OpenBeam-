@@ -7,7 +7,9 @@
 1. Choose **Garage** and a paint. Start with **Road AWD**. **Track AWD** has seven forward gears. **Sprint AWD** has the strongest engine tune. **Club RWD** and **Sport RWD** drive only the rear wheels. Choose **Use vehicle**.
 2. Open **Maps**. Choose the practice track or flat ground. For a valley drive, use **Import map** with [Slate_Pass.zip](../example/Slate_Pass.zip). Leave the inner ZIP intact. Pick a start point and choose **Use map**.
 3. Select **Freeroam**. Hold **W** or **Gas**. Steer with A and D or slide the touch pad. Brake with S or **Brake**. Hold Space or the touch **P** button to apply the handbrake. To reverse on a phone, stop and tap **D**.
-4. Use **C** or **Chase** for a following camera. Drag to orbit. Pinch or scroll to zoom. Press **Esc** or **Menu** to pause and return to the menu. **Resume** keeps the current damage and panel positions. **Restart** starts fresh.
+4. Press **C** to cycle between orbit, chase and driver views. **V** toggles the driver seat directly. Hold the right mouse button and drag to look around. On touchscreens, tap **Chase** then **Driver**, and swipe to look around. Pinch or scroll to zoom outside. Press **Esc** or **Menu** to pause and return to the menu. **Resume** keeps the current damage and panel positions. **Restart** starts fresh.
+
+The dashboard reads speed, gear, RPM and coolant temperature from the simulation. **Y** cycles through dawn, day, sunset and night. Headlights switch on at dawn and night. Use **L** to toggle them. Each damaged headlamp loses its own beam.
 
 ## Latches, tyres and damage
 
@@ -17,13 +19,13 @@ Choose **Crash test** for a fresh 75 km/h approach to a wall. Press T or use the
 
 **Workshop** has manual failure tests, individual tyre punctures, gear selection, differential ratio and cold tyre pressure. A failed engine stops producing torque. A damaged radiator can leak coolant and cause overheating. Loaded tyres generate smoke and marks when sliding. Damage, glass effects, temperature, steering, contact forces and sound are approximations.
 
-Keep self-collision enabled for wheel and chassis contact. The visual mesh also moves away from the tyre envelope. The [clearance tests](../tests/clearance-results.txt) check selected nodes at intervals. Severe deformation and nonstandard wheels can still produce clipping. See the [hinge](../tests/hinge-results.txt), [damage](../tests/damage-results.txt) and [five-configuration](../tests/vehicle-results.txt) test runs.
+Keep self-collision enabled for wheel and chassis contact. The visual mesh also moves away from the tyre envelope. The [clearance tests](../tests/clearance-results.txt) check selected nodes at intervals. Severe deformation and nonstandard wheels can still produce clipping. The [stability tests](../tests/stability.js) cover steering under power, 10 km/h pole impacts and independent pane damage. See the [hinge](../tests/hinge-results.txt), [damage](../tests/damage-results.txt) and [five-configuration](../tests/vehicle-results.txt) test runs.
 
 ## Import vehicles
 
 Use **Import → Vehicle** to select a vehicle ZIP, or select JBeam files with a matching .pc configuration. Include the matching common.zip when the car references shared wheels, tyres or brakes. These files are usually under BeamNG.drive/content/vehicles in a local installation. A .pc file alone has no chassis. The [RM Monster example](../cars/monster/RM-Monster.zip) can be imported without shared parts.
 
-Check **Workshop → Import report** for missing parts, skipped rows and estimates. Some features depend on particular node names. The detailed painted shell is specific to the bundled Monster. Other cars generally appear as nodes, beams and triangles. The importer does not implement arbitrary vehicle meshes, all JBeam modifiers, proprietary controllers or every powertrain layout. Configuration changes restore the selected vehicle settings.
+Check **Workshop → Import report** for missing parts, skipped rows and estimates. The detailed painted shell is specific to the bundled Monster. Other cars use their nodes, beams and triangles in the 3D view. The importer reads reference nodes and component groups when available. Driver position and lamp locations can be estimates. For explicit seat, glass, damage and hinge bindings, see the optional openBeam section in [the example builder](../cars/monster/compile.js). The importer does not implement arbitrary vehicle meshes, all JBeam modifiers, proprietary controllers or every powertrain layout. Configuration changes restore the selected vehicle settings.
 
 ## Import maps
 

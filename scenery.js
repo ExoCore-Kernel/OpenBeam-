@@ -1,6 +1,8 @@
 const T=require('three'),{Effects}=require('./effects');
 import {gridScene} from './gridview'
 import {Motor} from './motor'
+import {Structure} from './structure'
+const {Cockpit}=require('./cockpit');
 import {decodeDDS,texture} from './textures'
 const V=T.Vector3, sun=new V(-.666,-.746,.088).normalize()
 const glsl=`
@@ -13,12 +15,12 @@ float fbm(vec2 p){
  float a=.5,k=0.;
  for(int i=0;i<7;i++){k+=a*noise(p);p=mat2(1.62,1.24,-1.24,1.62)*p+3.41;a*=.51;}return k;
 }`
-function skybox(scene,renderer,sun){
+function skybox(scene,renderer,sun,night=0,twilight=0){
  const dome=new T.Scene();
  const box=new T.Mesh(new T.BoxGeometry(200,200,200),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{sun:{value:sun}},
+  side:T.BackSide,depthWrite:false,uniforms:{sun:{value:sun},night:{value:night},twilight:{value:twilight}},
   vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 ray;uniform vec3 sun;${glsl}
+  fragmentShader:`varying vec3 ray;uniform vec3 sun;uniform float night,twilight;${glsl}
   void main(){
    vec3 d=normalize(ray);float h=max(0.,d.z);float t=max(0.,dot(d,sun));
    vec3 horizon=mix(vec3(.61,.79,1.08),vec3(1.67,.805,.35),pow(t,8.));
@@ -29,6 +31,12 @@ function skybox(scene,renderer,sun){
    float cover=smoothstep(.47,.735,f)*smoothstep(0.,.12,h);
    c=mix(c,clouds,cover*.89);c+=vec3(1.,.7,.362)*(.24*pow(t,9.)+1.26*pow(t,130.)+1.4*pow(t,2200.)+35.*smoothstep(.99989,.99994,t));
    if(d.z<0.) c=mix(vec3(.092,.073,.052),horizon,exp(d.z*11.));
+   vec3 dusk=mix(vec3(.9,.25,.075),vec3(.018,.016,.094),smoothstep(0.,.37,h));
+   c=mix(c,c*.37+dusk*(.35+pow(t,3.)),twilight);
+   float star=step(.998,hash(floor(490.*d.xy/(.5+h))))*smoothstep(.05,.45,h);
+   vec3 midnight=mix(vec3(.03,.055,.115),vec3(.003,.007,.022),smoothstep(0.,.56,h));
+   midnight+=vec3(.59,.74,1.)*(.16*star+.14*pow(t,80.)+3.*smoothstep(.99981,.9999,t));
+   c=mix(c,midnight,night);
    gl_FragColor=vec4(c,1.);
   }`
  }));dome.add(box);
@@ -186,8 +194,8 @@ function rockMaterial(t){
 }
 function sea(){
  const water=new T.Mesh(new T.PlaneGeometry(36000,36000),new T.ShaderMaterial({
-  uniforms:{sun:{value:sun}},vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}',
-  fragmentShader:`uniform vec3 sun; varying vec3 wp;${glsl}
+  uniforms:{sun:{value:sun},daylight:{value:1}},vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}',
+  fragmentShader:`uniform vec3 sun; uniform float daylight; varying vec3 wp;${glsl}
    void main(){
     vec3 d=normalize(wp-cameraPosition);float y=max(-d.z,0.);float t=max(0.,dot(d.xy,sun.xy));
     float w=fbm(wp.xy*vec2(.084,.19));
@@ -195,7 +203,7 @@ function sea(){
     vec3 refl=reflect(d,normalize(vec3(w*.17-.085,.14*(noise(wp.xy*vec2(.083,.17))-.5),1.)));
     base+=vec3(1.82,1.18,.58)*pow(max(0.,dot(refl,sun)),380.);
     vec3 haze=mix(vec3(.61,.79,1.08),vec3(1.67,.805,.35),pow(t,8.));
-    gl_FragColor=vec4(mix(base,haze,.88*exp(-12.*y)),1.);
+    gl_FragColor=vec4(daylight*mix(base,haze,.88*exp(-12.*y)),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`
@@ -207,12 +215,12 @@ export class Scenery{
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.97;
   const scene=this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(38,1,.055,25000);this.camera.up.set(0,0,1);
   this.sky=null;scene.fog=new T.FogExp2(0xb8c5d4,.00135);
-  const bounce=new T.DirectionalLight(0xb1d1ff,.29);bounce.position.set(.76,.4,.45);scene.add(bounce);
+  const bounce=this.bounce=new T.DirectionalLight(0xb1d1ff,.29);bounce.position.set(.76,.4,.45);scene.add(bounce);
   const light=this.key=new T.DirectionalLight(0xffce96,5.34);light.castShadow=true;
   Object.assign(light.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.2,far:48});light.shadow.camera.updateProjectionMatrix();
   light.shadow.mapSize.set(compact?768:film?1024:2048,compact?768:film?1024:2048);light.shadow.normalBias=.009;light.shadow.bias=-.00013;
-  let ambient=new T.HemisphereLight(0xb2d6ff,0x998679,.48);ambient.position.set(0,0,1);scene.add(ambient,light,light.target);
-  this.motor=new Motor(scene);this.water=sea();scene.add(this.water);
+  let ambient=this.ambient=new T.HemisphereLight(0xb2d6ff,0x998679,.48);ambient.position.set(0,0,1);scene.add(ambient,light,light.target);
+  this.cockpit=new Cockpit(scene);this.water=sea();scene.add(this.water);
   this.effects=new Effects(scene);this.barrier=require('./wall')();scene.add(this.barrier);
   const far=this.farSun=new T.DirectionalLight(0xffe0b5,0);
   far.castShadow=true;far.shadow.mapSize.set(compact?1024:2048,compact?1024:2048);far.shadow.bias=-.00033;far.shadow.normalBias=.072;
@@ -223,14 +231,42 @@ export class Scenery{
   this.probe=new T.WebGLCubeRenderTarget(128,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   this.cube=new T.CubeCamera(.15,980,this.probe);
   this.lamps=[-1,1].map(x=>{
-    const p=new T.SpotLight(0xffedc6,90,35,.42,.6);p.visible=false;scene.add(p,p.target);return p
+    const p=new T.SpotLight(0xfff4de,2350,68,.37,.63,2);p.visible=false;scene.add(p,p.target);return p
   });
 
  }
  draw(m,pose,center,wall,t,view,w,h,sim){
   const cam=this.camera,r=this.r,scene=this.scene;
   if(r.domElement.width!==w||r.domElement.height!==h)r.setSize(w,h,false);
-  this.motor.update(m,pose,sim);
+  const detailed=m.rig?.mesh==='monster-v1';
+  const vehicle=detailed?(this.packed??=new Motor(scene)):(this.structure??=new Structure(scene));
+  if(vehicle!==this.motor){
+    if(this.motor){this.motor.shell.visible=false;this.motor.rims.forEach(o=>o.visible=false)}
+    this.motor=vehicle;this.probeOrigin=null
+  }
+  vehicle.shell.visible=true;vehicle.update(m,pose,sim,view);
+  vehicle.rims.forEach((o,i)=>o.visible=i<m.wheels.length);
+  this.cockpit.update(sim,vehicle,view);
+  const hour=view.time??14;
+  if(this.hour!==hour){
+    this.hour=hour;
+    const day=hour>=7&&hour<17,night=hour<5||hour>=20;
+    this.night=night;this.dusk=!day&&!night;
+    const angle=(hour-6)*Math.PI/12;
+    const az=angle+1.4;
+    this.sun=new V(Math.cos(az),Math.sin(az),night?.53:day?Math.max(.35,Math.sin(angle)):.115).normalize();
+    this.sky?.dispose();this.sky=skybox(scene,r,this.sun,+night,+this.dusk);
+    this.probeOrigin=null;
+    const tint=night?0x84aeff:day?0xffe9d0:0xff9754;
+    this.key.color.setHex(tint);this.farSun.color.setHex(tint);
+    this.key.intensity=night?.195:day?3.35:2.55;
+    this.bounce.intensity=night?.038:day?.31:.12;
+    this.ambient.intensity=night?.105:day?.49:.28;
+    scene.fog.color.setHex(night?0x132337:day?0xb6cada:0xdd936d);
+    scene.backgroundIntensity=night?.48:day?.96:.78;
+    this.water.material.uniforms.sun.value=this.sun;
+    this.water.material.uniforms.daylight.value=night?.035:day?1:.5;
+  }
   const c=new V(...center);
   if(this.terrain!==t||!this.floor||this.sx!==t?.sx||this.sy!==t?.sy){
    if(this.floor){
@@ -239,17 +275,10 @@ export class Scenery{
    if(this.terrain?._images&&this.terrain!==t){for(let tx of Object.values(this.terrain._images))tx.dispose();delete this.terrain._images}
    this.grid?.dispose();this.grid=null;
    const onGrid=!!(t?.grid||t?.course||t?.slate);
-   if(!this.sky||!!(this.terrain?.grid||this.terrain?.course||this.terrain?.slate)!==onGrid){
-    this.sky?.dispose();this.sun=onGrid?new V(.74,-.78,.49).normalize():sun;
-    this.sky=skybox(scene,r,this.sun);
-    this.key.color.setHex(onGrid?0xffe0b5:0xffce96);
-    this.key.intensity=onGrid?3.9:5.34;
-    scene.fog.density=onGrid?.00432:.00135;scene.fog.color.setHex(onGrid?0xb6cada:0xb8c5d4);
-    this.farSun.visible=onGrid;this.farSun.intensity=onGrid?2.5:0;
-    scene.backgroundIntensity=onGrid?.94:.99;
-    let far=onGrid?10:6;
-    Object.assign(this.key.shadow.camera,{left:-far,right:far,top:far,bottom:-far,near:.2,far:86});this.key.shadow.camera.updateProjectionMatrix()
-   }
+   scene.fog.density=onGrid?.00432:.00135;
+   this.farSun.visible=onGrid;
+   const width=onGrid?10:6;
+   Object.assign(this.key.shadow.camera,{left:-width,right:width,top:width,bottom:-width,near:.2,far:90});this.key.shadow.camera.updateProjectionMatrix();
    this.probeOrigin=null;this.sx=t?.sx;this.sy=t?.sy;this.terrain=t;
    const g=t?terrainGeo(t,0,0):new T.PlaneGeometry(5000,5000);
    this.cx=this.cy=0;
@@ -266,30 +295,37 @@ export class Scenery{
   this.key.position.copy(c).addScaledVector(this.sun||sun,(t?.course||t?.grid)?43:20);this.key.target.position.copy(c);
   let yaw=new T.Euler().setFromQuaternion(this.motor.shell.quaternion,'ZYX').z;
   this.floor.material.userData.contact.value.set(c.z-(t?t.height(c.x,c.y):0)<.88?c.x:1e5,c.y,Math.cos(yaw),Math.sin(yaw));
+  this.farSun.intensity=this.night?.04:this.dusk?.55:2.15;
   if(!this.probeOrigin||this.probeOrigin.distanceTo(c)>97||this.lastWall!==wall){
    this.probeOrigin=c.clone();this.lastWall=wall;
    const far=this.farSun;
    far.position.copy(c).addScaledVector(this.sun||sun,330);far.target.position.copy(c);far.shadow.needsUpdate=true;
-   this.motor.shell.visible=false;this.motor.rims.forEach(o=>o.visible=false);
+   this.cockpit.mount.visible=false;this.lamps.forEach(l=>l.visible=false);this.motor.shell.visible=false;this.motor.rims.forEach(o=>o.visible=false);
    scene.environment=this.sky.texture;scene.environmentIntensity=.68;
    this.cube.position.copy(c);this.cube.position.z+=.77;
-   this.cube.update(r,scene);scene.environment=this.probe.texture;scene.environmentIntensity=(t?.grid||t?.course||t?.slate)?.33:.55;
-   if(t?.grid||t?.course||t?.slate){this.floor.material.envMapIntensity=.51;this.motor.shell.children.forEach(o=>{if(o.material.clearcoat)o.material.envMapIntensity=1.94})}
-   this.motor.shell.visible=true;this.motor.rims.forEach(o=>o.visible=true)
+   this.cube.update(r,scene);scene.environment=this.probe.texture;scene.environmentIntensity=this.night?.28:this.dusk?.29:.39;
+   if(t?.grid||t?.course||t?.slate){this.floor.material.envMapIntensity=.51;this.motor.shell.children.forEach(o=>{if(o.material?.clearcoat)o.material.envMapIntensity=1.94})}
+   this.motor.shell.visible=true;this.motor.rims.forEach((o,i)=>o.visible=i<m.wheels.length)
   }
+  this.cockpit.mount.visible=!!view.driver||detailed;
   this.lamps.forEach((light,i)=>{
    light.visible=!!sim?.lights&&!(sim.state[20]&(1<<(9-i)));
    if(light.visible){
     const shell=this.motor.shell;
-    light.position.set(i? .73:-.73,-2.27,.843).applyQuaternion(shell.quaternion).add(shell.position);
-    light.target.position.set(0,-10,-.6).applyQuaternion(shell.quaternion).add(light.position)
+    const [x,y,z]=vehicle.lightOrigin||[.73,-2.31,.807];
+    light.position.set(i?x:-x,y,z).applyQuaternion(shell.quaternion).add(shell.position);
+    light.target.position.set(i?.24:-.24,-10,-.78).applyQuaternion(shell.quaternion).add(light.position)
    }
   });
   this.effects.update(sim,this.motor);
   let az=view.az,el=view.el;
-  if(view.chase){az=yaw+Math.PI;el=.225}
+  if(view.chase){az=yaw+Math.PI;el=.225;view.liveAz=az}
   
-  cam.aspect=w/h;cam.fov=view.fov||32;cam.clearViewOffset();cam.updateProjectionMatrix();if(view.offset)cam.setViewOffset(w,h,-view.offset*w,0,w,h);
+  cam.aspect=w/h;cam.up.set(0,0,1);cam.fov=view.driver?Math.max(62,Math.min(97,78/cam.aspect)):view.fov||32;cam.clearViewOffset();cam.updateProjectionMatrix();if(view.offset)cam.setViewOffset(w,h,-view.offset*w,0,w,h);
+  if(view.driver){
+    this.cockpit.camera(cam,view);
+    r.render(scene,cam);return r.domElement
+  }
   let dist=Math.max(8.48,10.5/cam.aspect)/view.zoom;
   const target=c.clone();target.z+=view.lift??.39;
   const tangent=new V(Math.cos(az),Math.sin(az),0);target.addScaledVector(tangent,.16/view.zoom);

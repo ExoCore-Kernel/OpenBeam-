@@ -45,7 +45,7 @@
    </section>
    <section id="help" data-page hidden>
     <div class="tag">Quick guide</div><h2>Controls</h2>
-    <div id="touchGuide" hidden>Slide the steering pad left or right. Hold Gas or Brake with another finger. Tap D or R near a stop to switch direction. Drag the road to orbit, pinch to zoom. Tap Panels to open the bonnet, doors and boot.</div>
+    <div id="touchGuide" hidden>Slide the steering pad left or right. Hold Gas or Brake with another finger. Tap D or R near a stop to switch direction. Drag the road to orbit. Pinch to zoom. Tap Chase, then Driver to sit behind the wheel. Open Panels to change the time, lights or doors.</div>
     <div id="guide"></div>
     <button class="go" data-tab="home">Main menu <b>→</b></button>
    </section>
@@ -53,6 +53,7 @@
     <div class="tag">Options</div><h2>Settings</h2>
     <label>Touch controls<select id="touchMode"><option value="auto">Automatic</option><option value="on">Always show</option><option value="off">Keyboard only</option></select></label>
 
+    <label>Time of day<select id="timeSelect"><option value="6">Dawn · 06:00</option><option value="14" selected>Day · 14:00</option><option value="18">Sunset · 18:00</option><option value="22">Night · 22:00</option></select></label>
     <label>Rendering<select id="quality"><option value="0">Full resolution</option><option value="1152">Balanced</option><option value="800">Performance</option></select></label>
     <button class="rowChoice" id="expand">Full screen <b>⛶</b></button>
     <button class="go" data-tab="home">Done <b>→</b></button>
@@ -72,12 +73,15 @@
 </div>
 <div id="hud" class="ui">
  <div id="heads"><button id="back" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button><span id="driveName"></span>
- <div class="navend"><button id="panelToggle" aria-controls="dock" aria-expanded="false">Panels</button><button id="look">Chase</button><button id="slow">1×</button><button id="wallTest">Wall test</button><button id="repair">Reset</button><button id="freeze" aria-label="Pause">Ⅱ</button></div></div>
+ <div class="navend">
+ <button id="timeCycle" title="Time of day (Y)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span id="hourLabel">Day</span></button>
+ <button id="lampSwitch" aria-label="Headlights" title="Headlights (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5c15-1 15 15 0 14Q8 12 11 5ZM2 9l5-2M2 14l5-2M2 19l5-2"/></svg></button>
+ <button id="panelToggle" aria-controls="dock" aria-expanded="false">Panels</button><button id="look">Chase</button><button id="slow">1×</button><button id="wallTest">Wall test</button><button id="repair">Reset</button><button id="freeze" aria-label="Pause">Ⅱ</button></div></div>
  <div id="message" hidden></div>
  <div id="dock"><div class="doorStrip">
  <button data-panel="0"><i>1</i>Bonnet<small></small></button><button data-panel="1"><i>2</i>Left door<small></small></button><button data-panel="2"><i>3</i>Right door<small></small></button><button data-panel="3"><i>4</i>Boot<small></small></button><button id="allPanels">Open all</button><button id="swing" title="Release open panels to swing until closed">Free swing</button></div>
- <div id="touchActions"><button id="touchLights">Lights</button><button id="touchSound">Sound</button><button id="touchWall">Wall test</button><button id="touchSlow">0.25×</button></div>
- <div class="keysHelp"><b>WASD</b> Drive　 <b>Space</b> Handbrake　 <b>Drag</b> Orbit　 <b>C</b> Camera　 <b>Esc</b> Menu</div></div>
+ <div id="touchActions"><button id="touchLights">Lights</button><button id="touchSound">Sound</button><button id="touchWall">Wall test</button><button id="touchSlow">0.25×</button><button id="touchTime">Day</button></div>
+ <div class="keysHelp"><b>WASD</b> Drive　 <b>Space</b> Handbrake　 <b>Right drag</b> Orbit　 <b>C</b> Camera　 <b>V</b> Driver　 <b>Esc</b> Menu</div></div>
  <div class="dials"><div><span id="driveGear"></span><strong id="velocity">0</strong> km/h</div><div class="rev"><div id="revFill"></div></div><div class="rpmLine"><span id="revNum"></span> RPM</div></div>
  <div id="touchDrive">
    <button id="steerPad" aria-label="Slide left or right to steer"><span>‹</span><i></i><span>›</span></button>

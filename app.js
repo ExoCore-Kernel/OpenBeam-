@@ -6,6 +6,7 @@ const bytes=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 const presets=JSON.parse(new TextDecoder().decode(inflateSync(bytes(LAB_MODELS))));
 const moduleW=new WebAssembly.Module(bytes(LAB_WASM));
 const {readMap}=require('./map');const pad=require('./pad').course();let terrain=pad;let scene={},db,m,sim,run=false,dirty=true,code='',lua,csv=[],keys=new Set(),files=[],capture=null,replayTime=0;
+const packed=m=>m?.rig?.mesh==='monster-v1';
 const {CabAudio}=require('./sound'),{slide,labels}=require('./damage'),{controls,camera}=require('./route');
 const sound=new CabAudio();let demo=null,headlights=false,lastFlags='',lastFaults=-1;
 for(const name of ['keydown','pointerdown'])window.addEventListener(name,()=>sound.unlock(),{capture:true});
@@ -47,7 +48,7 @@ function choose(next){
  db=next;options('model',optionsList);selectConfig()
 }
 function loadCar(){
- pause();
+ pause();setChase(false);
  const config=$('config').value;
  const car=db?J.assemble(db,$('model').value,config,!$('strict').checked):presets[config];
  if(!car)throw Error('Select a configuration');
@@ -79,7 +80,7 @@ function reset(next={},go=false){
    return {name:w.name,record:r}
  })};
  sim=new Engine(moduleW).load(tuned,scene);sim.lights=headlights;sim.paint=finishes[paint];if(terrain)terrain.update(sim,0,0);
- if((terrain?.ocean||terrain?.grid)&&!go&&m.model==='rm_monster'&&m.config==='rm_monster/Road_AWD.pc'&&!db&&+$('inflation').value===-1&&+($('spawn').value||0)<10){sim.step(Math.round(sim.hz*.7),{park:1,brake:1});sim.sync()}
+ if((terrain?.ocean||terrain?.grid)&&!go&&m.wheels.length>0){sim.step(Math.round(sim.hz*.7),{park:1,brake:1});sim.sync()}
  csv=['seconds,x,y,z,vx,vy,vz,kmh,rpm,gear,broken,wall_contacts,self_contacts,ground_contacts,mass,lowest_z,steps,mesh_contacts,clutch_Nm,energy,throttle,steering,brake,handbrake,fault_mask,coolant_C,shock_mps,brake_demand,tyre0_kW,tyre1_kW,tyre2_kW,tyre3_kW,tyre0_N,tyre1_N,tyre2_N,tyre3_N'];
  releaseControls();lua=code?controller(code):null;
  say('nc',m.nodes.length+' nodes');say('bc',m.beams.length+' beams');say('weight',Math.round(sim.state[14])+' kg');
@@ -98,7 +99,8 @@ function sync(){
  say('contact',Math.round(s[18])+' Nm at clutch · '+(s[11]?'Wall contact':'Free drive')+(s[12]?' · Self-contact':''));
 }
 function setChase(on){
- view.chase=on;$('cam').setAttribute('aria-pressed',String(on));dirty=true
+ view.driver=false;view.chase=on;view.headPitch=view.headYaw=0;
+ $('hud').classList.remove('inside');$('cam').setAttribute('aria-pressed',String(on));dirty=true
 }
 function dashboard(s){
  const fail=s[20]|0;
@@ -106,9 +108,9 @@ function dashboard(s){
    lastFaults=fail;
    $('motorStatus').textContent=fail&1?'Engine seized':fail&2?'Coolant leak':'Engine OK';
    $('motorStatus').classList.toggle('orange',!!(fail&3));
-   Array.from($('failures').children).forEach((el,i)=>{el.disabled=!!(fail&(1<<i));el.hidden=m.model==='rm_monster'&&(i===6||i===7)})
+   Array.from($('failures').children).forEach((el,i)=>{el.disabled=!!(fail&(1<<i));el.hidden=!(sim.sensors&(1<<i))})
  }
- $('parts').hidden=!['rm_monster','coupe'].includes(m.model);
+ $('parts').hidden=!sim.sensors;
  $('temp').textContent=Math.round(s[21])+' °C';$('temp').classList.toggle('orange',s[21]>101);
  let faults=[];
  if(fail&1)faults.push(labels[0]);
@@ -123,7 +125,9 @@ function dashboard(s){
  const key=faults.join('|');
  if(key!==lastFlags){
    lastFlags=key;
-   $('faults').replaceChildren(...faults.map(x=>{let el=document.createElement('span');el.textContent=x;el.className=x==='Tyre slip'?'slide':x==='Coolant leak'?'warn':'';return el}))
+   $('faults').title=faults.join(' · ');
+   const brief=faults.length>3?[...faults.slice(0,2),'+'+(faults.length-2)+' more']:faults;
+   $('faults').replaceChildren(...brief.map(x=>{let el=document.createElement('span');el.textContent=x;el.className=x==='Tyre slip'?'slide':x==='Coolant leak'?'warn':'';return el}))
  }
 }
 function metric(t,v,r,g,d){
@@ -213,20 +217,43 @@ $('stock').onclick=safe(()=>{files=[];$('strict').checked=false;choose(null)});
 $('snap').onclick=safe(()=>{
  pause();show();
  const image=document.createElement('canvas');image.width=1920;image.height=1080;
- if(view.scenic&&!view.disabled&&$('style').value==='shell'&&m.model==='rm_monster'&&m.wheels.length===4&&m.base>10){
+ if(view.scenic&&!view.disabled&&$('style').value==='shell'&&!capture&&m.base>2){
    image.getContext('2d').drawImage(view.scenic.draw(m,sim.pose,Array.from(sim.state.slice(1,4)),scene.wall,capture?null:terrain,view,1920,1080,sim),0,0)
  }else{image.width=view.c.width;image.height=view.c.height;image.getContext('2d').drawImage(view.c,0,0)}
  image.toBlob(blob=>{if(blob)save('OpenBeam-photo.png',blob,'image/png')});dirty=true
 });
 $('view').onclick=()=>{view.reset();setChase(false);dirty=true};
-$('cam').onclick=()=>setChase(!view.chase);
-$('canvas').addEventListener('pointerdown',()=>setChase(false));
+function driverCamera(){
+ if(capture||view.disabled||m.base<3)return;
+ const on=!view.driver;setChase(false);view.driver=on;
+ if(on)$('style').value='shell';
+ $('hud').classList.toggle('inside',on);drawer(false);dirty=true
+}
+function nextCamera(){
+ if(view.driver)driverCamera();
+ else if(view.chase&&!capture&&!view.disabled)driverCamera();
+ else setChase(!view.chase)
+}
+$('cam').onclick=nextCamera;
+$('style').onchange=()=>{if(view.driver&&$('style').value!=='shell')setChase(false);dirty=true};
+const hours=[6,14,18,22],names=['Dawn','Day','Sunset','Night'];
+function timeOfDay(hour){
+ view.time=hour;
+ $('timeSelect').value=String(hour);
+ const name=names[hours.indexOf(hour)];
+ say('hourLabel',name);say('touchTime',name);
+ if((hour===22||hour===6)&&!headlights)$('lights').click();
+ dirty=true
+}
+$('timeSelect').onchange=e=>timeOfDay(+e.target.value);
+$('touchTime').onclick=$('timeCycle').onclick=()=>timeOfDay(hours[(hours.indexOf(view.time)+1)%hours.length]);
+$('lampSwitch').onclick=()=>$('lights').click();
 $('full').onclick=safe(async()=>document.fullscreenElement?document.exitFullscreen():(document.body.classList.contains('work')?$('viewport'):document.documentElement).requestFullscreen());
 if(!document.fullscreenEnabled)$('full').hidden=true;
 $('sound').onclick=()=>{sound.enabled=!sound.enabled;sound.unlock();$('sound').setAttribute('aria-pressed',String(sound.enabled));say('sound',sound.enabled?'Sound on':'Sound off');sound.set(sim,run&&!capture)};
 $('lights').onclick=()=>{headlights=!headlights;sim.lights=headlights;$('lights').setAttribute('aria-pressed',String(headlights));dirty=true};
 $('cinema').onclick=safe(()=>{
- if(terrain?.grid)$('spawn').value=0;
+ setChase(false);if(terrain?.grid)$('spawn').value=0;
  if(terrain&&!terrain.grid&&!terrain.course){$('pad').click()}
  reset({speed:100,wall:66},true);setChase(false);demo={time:0,steps:0};tick(0);
 });
@@ -235,13 +262,13 @@ $('failures').replaceChildren(...['Engine','Radiator','Windscreen','Left window'
  el.onclick=safe(()=>{if(!capture&&sim.api){sim.api.lab_fail(1<<i);sync();pause(true)}});
  return el
 }));
-$('style').onchange=()=>dirty=true;
+
 function bridgeSelection(){
- return m.model==='rm_monster'?{model:'supercar',pc:'config.pc'}:{model:m.folder,pc:m.config.split('/').pop()}
+ return packed(m)?{model:'supercar',pc:'config.pc'}:{model:m.folder,pc:m.config.split('/').pop()}
 }
 $('native').onclick=()=>{
  const {model,pc}=bridgeSelection();
- say('selected',model+' / '+(pc||'Default')+(m.model==='rm_monster'?' · Install the original Monster Supercar mod in BeamNG.drive. This spawns its own configuration. The five OpenBeam setups are local.':''));$('bridge').showModal()};
+ say('selected',model+' / '+(pc||'Default')+(packed(m)?' · Install the original Monster Supercar mod in BeamNG.drive. This spawns its own configuration. The five OpenBeam setups are local.':''));$('bridge').showModal()};
 $('getBridge').onclick=()=>save('DriveLabBridge.zip',zipSync({'settings/driveLabSelection.json':strToU8(JSON.stringify(bridgeSelection())),'lua/ge/extensions/driveLab.lua':strToU8(GE),'lua/vehicle/extensions/driveLabVehicle.lua':strToU8(VL)}),'application/zip');
 $('close').onclick=()=>$('bridge').close();
 $('run').onclick=()=>{if(capture&&replayTime>=+$('scrub').max)replayTime=0;pause(!run)};
@@ -292,6 +319,8 @@ window.onkeydown=e=>{
   return
  }
  if(!capture&&!e.repeat&&/^Digit[1-4]$/.test(e.code)){togglePanel(+e.code.slice(-1)-1,e.shiftKey);return}
+ if(!capture&&!e.repeat&&e.code==='KeyV'){driverCamera();return}
+ if(!e.repeat&&e.code==='KeyY'){$('timeCycle').click();return}
  if(!capture&&!e.repeat&&e.code==='KeyH'){$('allPanels').click();return}
  if(!capture&&!e.repeat&&e.code==='KeyT'){$('slow').click();return}
  const shortcut={KeyC:'cam',KeyM:'sound',KeyF:'full',KeyL:'lights'}[e.code];
@@ -315,7 +344,7 @@ function loop(now){
 const doc=document,all=q=>Array.from(doc.querySelectorAll(q));
 doc.addEventListener('click',e=>{if(e.target.closest('#lobby button,#heads button'))sound.tap()},true);
 const mapTitle=t=>t===pad?'Practice track':t?t.title||t.name:'Flat ground';
-const vehicleName=()=>m.model==='rm_monster'?'RM Monster Supercar':$('model').selectedOptions[0].text;
+const vehicleName=()=>packed(m)?'RM Monster Supercar':$('model').selectedOptions[0].text;
 const variantName=key=>{
  if(!key)return 'Factory defaults';
  let name=pretty(key).replace(/-/g,' ').replace(/\b\w/g,x=>x.toUpperCase());
@@ -327,7 +356,7 @@ function selected(){
  started=false;menuMsg='';$('style').value='shell';setChase(false);
 }
 function info(){
- const sporty=m.model==='rm_monster';
+ const sporty=packed(m);
  const driven=m.wheels.filter(w=>w.record[10]),front=driven.some(w=>w.name.startsWith('F')),rear=driven.some(w=>w.name.startsWith('R'));
  $('lobby').classList.toggle('struct',!sporty);
  $('showroom').style.backgroundImage='url("'+(page==='home'||!sporty?art[4]:art[paint])+'")';
@@ -370,7 +399,7 @@ all('[data-tab]').forEach(b=>b.onclick=()=>openPage(b.dataset.tab));
 $('audioBtn').onclick=()=>{$('sound').click();info()};
 $('quality').onchange=()=>{view.limit=+$('quality').value;dirty=true};
 if(document.documentElement.classList.contains('mobile')){$('quality').value='800';$('quality').onchange()}
-for(let [label,key] of [['Throttle, brake and steer','W A S D'],['Handbrake','Space'],['Bonnet, left door, right door, boot','1 2 3 4'],['Open or close all','H'],['Release a latch for free swing','Shift + 1–4'],['Orbit, zoom and chase','Drag · Wheel · C'],['Pause, reset and slow motion','P · R · T'],['Lights, audio and full screen','L · M · F'],['Main menu','Esc']]){
+for(let [label,key] of [['Throttle, brake and steer','W A S D'],['Handbrake','Space'],['Bonnet, left door, right door, boot','1 2 3 4'],['Open or close all','H'],['Release a latch for free swing','Shift + 1–4'],['Orbit and zoom','Right drag · Wheel'],['Cycle camera / driver seat','C · V'],['Change time of day','Y'],['Pause, reset and slow motion','P · R · T'],['Lights, audio and full screen','L · M · F'],['Main menu','Esc']]){
  const row=doc.createElement('div'),cap=doc.createElement('kbd');cap.textContent=key;row.append(label,cap);$('guide').append(row)
 }
 for(let [i,label] of ['Garnet','Cobalt','Porcelain','Tangerine'].entries()){
@@ -449,7 +478,7 @@ doc.addEventListener('fullscreenchange',()=>{if(inMenu)info()});
 $('notices').onclick=()=>save('OpenBeam-notices.txt',LEGAL,'text/plain');
 function launchTest(id){
  if(busy)return;
- enter();$('rate').value='1';$(id).click()
+ setChase(false);enter();$('rate').value='1';$(id).click()
 }
 $('watch').onclick=()=>launchTest('cinema');
 $('testDrive').onclick=()=>launchTest('wallTest');
@@ -461,12 +490,12 @@ function escapeMenu(){
  if(page!=='home')openPage('home');else if(started)$('start').click()
 }
 $('repair').onclick=()=>{$('rate').value=1;reset({},true)};
-$('look').onclick=()=>{if(view.chase)view.reset();setChase(!view.chase)};
+$('look').onclick=nextCamera;
 $('freeze').onclick=()=>$('run').click();
 $('slow').onclick=()=>{$('rate').value=+$('rate').value===1?'.25':'1';dirty=true};
 $('wallTest').onclick=safe(()=>{
  if(capture)return;
- reset({speed:75,wall:8},true);wallRun=true;setChase(false);Object.assign(view,{az:1.82,el:.21,lift:.43,zoom:.99});
+ const inside=view.driver;reset({speed:75,wall:8},true);wallRun=true;if(!inside)setChase(false);Object.assign(view,{az:1.82,el:.21,lift:.43,zoom:.99});
 });
 const switchers=all('[data-panel]');
 function togglePanel(i,free=false){
@@ -488,8 +517,11 @@ $('swing').onclick=()=>{
 function hud(){
  const s=sim.state,pan=sim.panelData;
  const rate=+$('rate').value;
- say('driveName',wallRun?'75 km/h  /  Wall test':mapTitle(terrain)+'   /   '+vehicleName());
- say('freeze',run?'Ⅱ':'▶');say('look',view.chase?'Orbit':'Chase');say('slow',rate+'×');
+ say('driveName',wallRun?'Wall test':mapTitle(terrain));
+ say('freeze',run?'Ⅱ':'▶');const next=view.driver?'Orbit':view.chase&&!view.disabled?'Driver':view.chase?'Orbit':'Chase';
+ say('look',next);say('cam',next);
+ $('look').title='Switch to '+next+' camera (C)';
+ $('cam').setAttribute('aria-pressed',String(view.chase||view.driver));$('lampSwitch').setAttribute('aria-pressed',String(headlights));say('slow',rate+'×');
  $('slow').setAttribute('aria-pressed',rate!==1);
  say('velocity',Math.round(Math.abs(s[7])));say('driveGear',s[9]<0?'R':s[9]||'N');say('revNum',Math.round(s[8]));
  $('revFill').style.width=Math.min(100,s[8]*100/m.engine.max)+'%';

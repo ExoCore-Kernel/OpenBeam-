@@ -2,36 +2,45 @@
 // Panels have independent strain limits. These are DriveLab estimates.
 const channels=['engine','radiator','windshield','left','right','rear','quarterL','quarterR','lampL','lampR','tailL','tailR'];
 const labels=['Engine seized','Coolant leak','Windscreen cracked','Left glass','Right glass','Rear glass','Left quarter','Right quarter','Left headlamp','Right headlamp','Left taillight','Right taillight'];
-const mask=name=>1<<channels.indexOf(name);
+const mask=name=>channels.includes(name)?1<<channels.indexOf(name):0;
 function watch(sim){
  const m=sim.model,ix=Object.fromEntries(m.nodes.map((n,i)=>[n.id,i]));
- if(m.model!=='coupe'&&m.model!=='rm_monster')return;
+ sim.sensors=0;
  function gauge(name,strain,...pairs){
   for(let pair of pairs){
    let [a,b]=pair.split(' ').map(k=>ix[k]);
-   if(a!==undefined&&b!==undefined)sim.api.lab_watch(channels.indexOf(name),a,b,strain)
+   if(a!==undefined&&b!==undefined&&!sim.api.lab_watch(channels.indexOf(name),a,b,strain))sim.sensors|=mask(name)
   }
  }
- if(m.model==='rm_monster'){
-  gauge('engine',.211,'fc21 ch1','fc22 ch3');
-  gauge('radiator',.154,'fc37 ch1','fc38 ch3');
-  gauge('windshield',.017,'roofL fc19','roofR fc15','roofR fc11','roofL fc9');
-  gauge('rear',.021,'bc1 bc6','bc3 bc5');
-  for(const s of ['l','r']){
-   gauge(s==='l'?'left':'right',.006,'d7'+s+' d12'+s,'d9'+s+' d6'+s);
-  }
-  gauge('lampL',.06,'fc34 ch59','fc26 ch68');
-  gauge('lampR',.06,'fc33 ch60','fc25 ch67');
-  gauge('tailL',.058,'bc28 ch35');gauge('tailR',.058,'bc29 ch36');
-  return
+ const defaults={engine:.16,radiator:.14,windshield:.021,left:.016,right:.016,rear:.022,quarterL:.02,quarterR:.02,lampL:.08,lampR:.08,tailL:.08,tailR:.08};
+ // For ordinary JBeam imports use actual component groups. Avoid inventing
+ // anchors when only a chassis or a single named point was imported.
+ for(const name of channels){
+   const entry=m.rig?.sensors?.[name];
+   if(entry){gauge(name,...entry);continue}
+   const parts=m.nodes.slice(0,m.base).filter(n=>n.groups?.some(g=>{
+     const side=/(?:_|^)(?:fl|rl|l|left)(?:_|$)/i.test(g)?'L':/(?:_|^)(?:fr|rr|r|right)(?:_|$)/i.test(g)?'R':'';
+     if(/radiator/i.test(g))return name==='radiator';
+     if(/engine|motor_block/i.test(g))return name==='engine';
+     if(/windshield|windscreen/i.test(g))return name==='windshield';
+     if(/headlamp|headlight/i.test(g))return name==='lamp'+side;
+     if(/taillamp|taillight/i.test(g))return name==='tail'+side;
+     if(/glass|window/i.test(g))return name===(side==='L'?'left':side==='R'?'right':'rear');
+     return false
+   }));
+   if(parts.length<2)continue;
+   const far=a=>parts.reduce((best,b)=>Math.hypot(...a.p.map((x,k)=>x-b.p[k]))>Math.hypot(...a.p.map((x,k)=>x-best.p[k]))?b:best);
+   const u=far(parts[0]),v=far(u),q=parts[Math.floor(parts.length/2)];
+   gauge(name,defaults[name],u.id+' '+v.id,q.id+' '+far(q).id);
  }
+ if(!['f5l','f5r','f6ll','f6rr'].every(n=>ix[n]!=null))return;
  gauge('engine',.142,'e4l f5l','e4r f5r','e2l f1l','e2r f1r','f12ll f5l','f12rr f5r');
  gauge('radiator',.095,'f15l f10ll','f15r f10rr','f15ll f13ll','f15rr f13rr');
- gauge('windshield',.0058,'rf1r f6ll','rf1l f6rr','rf1l f6ll','rf1r f6rr','wi1 f6ll','wi1 f6rr');
+ gauge('windshield',.015,'rf1r f6ll','rf1l f6rr','rf1l f6ll','rf1r f6rr','wi1 f6ll','wi1 f6rr');
  gauge('rear',.008,'rf4r q4l','rf4l q4r','rf4l q4l','rf4r q4r');
  for(let x of ['l','r']){
   const side=x.toUpperCase(),pair=(a,b)=>a+x+' '+b+x;
-  gauge(x==='l'?'left':'right',.00175,pair('d7','d12'),pair('d9','d11'),pair('d7','d11'),pair('d9','d12'));
+  gauge(x==='l'?'left':'right',.01,pair('d7','d12'),pair('d9','d11'),pair('d7','d11'),pair('d9','d12'));
   gauge('quarter'+side,.013,pair('q1','q3'),pair('p5','q3'),pair('q1','rf3'));
   gauge('lamp'+side,.088,pair('he2'+x,'f10'+x),pair('he3','f12'+x));
   gauge('tail'+side,.095,pair('q6','r7'+x),pair('q6','q4'));

@@ -217,3 +217,34 @@ body:not(.work) #faults{bottom:auto;top:84px;left:2vw;max-width:78%}
  .sub section{width:55vw;padding:4px 0}
  .sub h2{font-size:32px;margin:5px 0 13px}
 }
+/* Keep the driving view clear until the player opens the panel controls. */
+#hud{--bg:#0b141ee3;background:linear-gradient(#06132756,transparent 15%,transparent 87%,#0208104d)}
+#hud #heads{gap:12px}
+#hud #heads .navend{margin-left:auto;gap:6px}
+#hud #heads button{border-color:#ffffff26;border-radius:8px;box-shadow:0 2px 8px #06112520}
+#hud #heads button:hover,#hud #heads button[aria-pressed=true]{background:#26384a;border-color:#ff8949}
+#hud #lampSwitch[aria-pressed=true],#hud #touchLights[aria-pressed=true]{color:#8decba;border-color:#56c994}
+#hud #heads svg{width:19px;height:19px}
+#hud #driveName{font:600 13px Road;color:#fff}
+#hud #panelToggle{display:flex}
+#hud:not(.drawer) #dock{display:none}
+#hud .keysHelp{display:none}
+#hud.inside .dials{display:none}
+#hud #message{font-size:12px;border-radius:6px;background:#0f1c2acf;border:1px solid #ffffff29}
+#hud .doorStrip button{border-radius:7px}
+html:not(.mobile) #hud.drawer #dock{top:74px;bottom:auto;left:auto;right:2vw;padding:8px;background:#0d1927de;backdrop-filter:blur(10px);border-radius:11px}
+html:not(.mobile) #hud .dials{padding:12px 19px 14px;background:#081320d9;border:1px solid #fff2;border-radius:13px;min-width:182px}
+html:not(.mobile) #hud #velocity{font-size:58px}
+html:not(.mobile) #hud .rpmLine{font-size:12px;letter-spacing:.08em;color:#cedbe8}
+#hud .rev{height:5px;transform:none;border-radius:10px;overflow:hidden;background:#ffffff30}
+#hud .rev #revFill{border-radius:10px}
+#hud.mobile #dock{pointer-events:auto}
+.mobile #hud #timeCycle,.mobile #hud #lampSwitch{display:none}
+.mobile #hud #heads,.mobile #hud #heads .navend{gap:4px}
+.mobile #hud #touchTime{grid-column:1/-1}
+.mobile #hud #touchTime:before{content:"Time of day · ";color:#b7c6d5}
+.mobile #hud #dock{touch-action:pan-y}
+.mobile #hud #heads #look{min-width:58px}
+@media(max-width:1000px){#hud #driveName{display:none}}
+@media(max-width:370px){.mobile #hud #heads,.mobile #hud #heads .navend{gap:2px}.mobile #hud #heads #look{min-width:45px}}
+@media(min-width:901px){#home{--gap:clamp(9px,1.1vw,17px);width:min(83vw,145vh,1320px)}#home button{border-radius:8px}#home .strip{width:74%}#home .strip button{border-color:#ffffff1f}#home .brandPlate{margin-bottom:min(5.5vh,3.7vw)}}

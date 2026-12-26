@@ -14,7 +14,7 @@ module.exports=function(){
   ctx.fillStyle='#ffb733';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+50,0);ctx.lineTo(x+22,48);ctx.lineTo(x-28,48);ctx.fill()
  }
  ctx.fillStyle='#16212c';ctx.fillRect(0,110,2048,50);ctx.font='bold 30px sans-serif';ctx.fillStyle='#ffcd55';
- for(let x of [42,554,1066,1578])ctx.fillText('DRIVELAB    /    IMPACT   01',x,146);
+ for(let x of [42,554,1066,1578])ctx.fillText('OPENBEAM    /    IMPACT   01',x,146);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.RepeatWrapping;tex.repeat.set(-3,-1);
  const wall=new T.Mesh(new T.BoxGeometry(48,.66,2),new T.MeshStandardMaterial({map:tex,roughness:.83}));
  wall.castShadow=wall.receiveShadow=true;wall.position.z=.97;g.add(wall);

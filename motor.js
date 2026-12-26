@@ -3,7 +3,7 @@ const T=require('three'),{mask,channels}=require('./damage');
 import {unzipSync} from 'fflate'
 
 const V=T.Vector3,vec=(a,i)=>new V().fromArray(a,i*6),mat=(color,metalness=.05,roughness=.6,opt={})=>new T.MeshStandardMaterial({color,metalness,roughness,...opt});
-function wheel(){
+export function wheel(){
  const pivot=new T.Group(),metal=mat(0xe0e1e5,.78,.235),dark=mat(0x26272b,.52,.56),rubber=mat(0x17191c,0,.78),brake=mat(0x878887,.75,.39);
  const add=(geo,m,x=0,y=0,z=0)=>{
   let mesh=new T.Mesh(geo,m);mesh.castShadow=true;mesh.receiveShadow=true;mesh.position.set(x,y,z);pivot.add(mesh);return mesh
@@ -90,12 +90,14 @@ export class Motor{
     leather:mat(0x932524,.06,.54),cabin:mat(0x2c2d31,.14,.62),trim:mat(0x131416,.12,.48),
     metal:mat(0xbec7d4,.89,.18),reflector:mat(0x30383d,.64,.27)
   };
+  this.glass=windowGlass;this.seat=new V();
   this.tint=materials.paint.color;
   this.panels={};
   this.shattered=mat(0x9ab9c4,.22,.45,{transparent:true,opacity:.77,side:T.DoubleSide});
   this.shattered.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 q=vec2(vViewPosition.x+vViewPosition.z*.4,vViewPosition.y+vViewPosition.z*.52)*13.;
+   shader.vertexShader='attribute vec2 paneUV; varying vec2 glassUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nglassUV=paneUV;');
+   shader.fragmentShader='varying vec2 glassUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 q=glassUV*11.;
     vec2 b=floor(q),f=fract(q);
     float a=6.,d=6.;
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
@@ -120,6 +122,11 @@ export class Motor{
     const a=new Float32Array(data.length/6*stride);for(let j=0;j<a.length;j++)a[j]=data[6*Math.floor(j/stride)+first+j%stride]/scale;
     g.setAttribute(key,new T.BufferAttribute(a,stride));
    }
+   if(material===windowGlass){
+    const p=g.attributes.position,uv=[];
+    for(let i=0;i<p.count;i++)uv.push(p.getX(i),p.getZ(i)+.74*p.getY(i));
+    g.setAttribute('paneUV',new T.Float32BufferAttribute(uv,2));
+   }
    g.setIndex(new T.BufferAttribute(new Uint32Array(pack[name+'.i'].buffer),1));
    let mesh=new T.Mesh(g,material);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=material!==windowGlass;
    if(channels.includes(key))this.panels[name]={mesh,material,key};mesh.userData.zone=zone;
@@ -130,12 +137,14 @@ export class Motor{
    this.shell.add(mesh);
   }
  }
- update(m,pose,sim){
+ update(m,pose,sim,view){
+  this.seat.fromArray(m.rig?.seat||[.405,-.21,1.278]);
+  this.glass.opacity=view?.driver ? .115 : .36;this.shattered.opacity=view?.driver?.42:.71;
   this.tint.setHex(sim?.paint??0xc41729);
   const failed=sim?.state[20]||0;
   for(const {mesh,material,key:name} of Object.values(this.panels)){
     let broken=!!(failed&mask(name)),lamp=name.startsWith('lamp')||name.startsWith('tail');
-    mesh.visible=!broken||lamp||name==='windshield'||name==='rear';
+    mesh.visible=!broken||lamp||name==='windshield';
     mesh.material=broken?(lamp?this.busted:this.shattered):material;
     if(lamp)material.emissiveIntensity=name.startsWith('tail')?(sim?.state[23]>.03?2.3:(sim?.lights?.4:0)):sim?.lights?4:0;
   }
@@ -145,6 +154,11 @@ export class Motor{
    
    this.separate=this.shell.children.map(s=>require('./skin').bindPart(m,s.geometry,s.userData.zone));
    this.deform=this.shell.children.map((s,i)=>this.separate[i]||bodyBinding(m,s.geometry));this.delta=new Float32Array(3*m.base);
+   this.supports=Array.from({length:m.base},()=>[]);
+   m.beams.forEach(([a,b],k)=>{if(a<m.base&&b<m.base){
+    this.supports[a].push([b,k]);this.supports[b].push([a,k])
+   }});
+   this.skinDelta=this.delta.slice();
    this.anchors=[[.7,1,.5],[-.7,1,.5],[.7,-1,.5],[-.7,-1,.5]].map(([x,y,z])=>m.nodes.slice(0,m.base).map(({p:[u,v,w]},i)=>[(x-u)**2+(y-v)**2+(z-w)**2,i]).filter(x=>/^ch\d/.test(m.nodes[x[1]].id)).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>x[1]));
   }
   const mid=(group,rest)=>group.reduce((p,i)=>p.add(rest?new V(...m.nodes[i].p):vec(pose,i)),new V()).multiplyScalar(1/group.length);
@@ -157,7 +171,28 @@ export class Motor{
   for(let j=0;j<m.base;j++){let dp=vec(pose,j).applyMatrix4(inv).sub(new V(...m.nodes[j].p));dp.toArray(this.delta,j*3)}
   this.wells.forEach((w,i)=>place(w,this.rims[i],pose,inv));
   let torn=sim?.state[10]>0;
-  this.deform.forEach(f=>f(this.delta));
+  // A broken or dangling beam is not a skin weight. Detached nodes can
+  // keep flying in the simulation without stretching a painted triangle
+  // across the map. Hinge motion is handled separately in skin.js.
+  if(torn){
+   this.skinDelta.set(this.delta);
+   for(let j=0;j<m.base;j++){
+    const i=3*j,links=this.supports[j];
+    let count=0,x=0,y=0,z=0;
+    for(const [other,k] of links){
+      if(sim.broken[k])continue;
+      count++;x+=this.delta[other*3];y+=this.delta[other*3+1];z+=this.delta[other*3+2]
+    }
+    const bound=count<3?.16:.48,denom=Math.max(1,count);
+    x/=denom;y/=denom;z/=denom;
+    let dx=this.delta[i]-x,dy=this.delta[i+1]-y,dz=this.delta[i+2]-z;
+    const t=Math.min(1,bound/(Math.hypot(dx,dy,dz)||1));
+    x+=t*dx;y+=t*dy;z+=t*dz;
+    const travel=Math.min(1,.84/(Math.hypot(x,y,z)||1));
+    this.skinDelta.set([x*travel,y*travel,z*travel],i)
+   }
+  }
+  this.deform.forEach((f,i)=>f(torn&&!this.separate[i]?this.skinDelta:this.delta));
   for(const part of this.shell.children){
     const g=part.geometry,changed=clearWells(g,this.wells);
     if(torn||changed)g.computeVertexNormals();

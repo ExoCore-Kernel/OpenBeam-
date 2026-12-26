@@ -750,6 +750,9 @@ void drive_forces(DriveSystem *s) {
 
 /* Dynamic-node path, 222c0. Consume the accumulator, integrate with the
  * new velocity and initialise the next accumulator to the gravity force. */
+#ifdef DRIVE_COMPENSATED
+static DriveVec position_error[4000];
+#endif
 void drive_integrate(DriveSystem *s) {
     if (!s || !s->prepared) return;
     DriveVec peak={0,0,0};
@@ -757,7 +760,15 @@ void drive_integrate(DriveSystem *s) {
         DriveNode *n=s->node+i;
         float a=n->dt_over_mass;
         n->v.x=n->f.x*a+n->v.x; n->v.y=n->f.y*a+n->v.y; n->v.z=n->f.z*a+n->v.z;
+#ifdef DRIVE_COMPENSATED
+        /* Retain sub-ULP travel instead of rounding it away on long drives. */
+        DriveVec delta=sub(mul(n->v,s->dt),position_error[i]);
+        DriveVec next=add(n->p,delta);
+        position_error[i]=sub(sub(next,n->p),delta);
+        n->p=next;
+#else
         n->p.x=n->v.x*s->dt+n->p.x; n->p.y=n->v.y*s->dt+n->p.y; n->p.z=n->v.z*s->dt+n->p.z;
+#endif
         peak.x=mx(ab(n->v.x),peak.x); peak.y=mx(ab(n->v.y),peak.y); peak.z=mx(ab(n->v.z),peak.z);
         n->f=(DriveVec){0,0,n->gravity_force};
     }

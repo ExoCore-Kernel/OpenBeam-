@@ -233,6 +233,16 @@ function assemble(db,model,config='',allow=true){
     return all;
   }
   const m={model,folder:db.models[model],config,active:active.map(t=>t.id),vars,missing:[...missing],nodes:[],beams:[],tris:[],wheels:[],bars:[],slides:[],act:[],notes:[],groups:[],skipped:dict()};
+  // Vehicle-specific definitions belong to the imported part, never a folder name.
+  const rig=db.parts[model]?.openBeam||{};
+  m.rig={panels:[],sensors:dict()};
+  if(Array.isArray(rig.seat)&&rig.seat.length===3&&rig.seat.every(Number.isFinite))m.rig.seat=rig.seat;
+  for(const [k,v] of Object.entries(rig.sensors||{})){
+   if(Array.isArray(v)&&v[0]>0&&v[0]<1&&v.slice(1).every(x=>typeof x==='string'))m.rig.sensors[k]=v.slice(0,11)
+  }
+  if(Array.isArray(rig.panels))for(const [i,row] of rig.panels.slice(0,4).entries()){
+    if(Array.isArray(row)&&typeof row[0]==='string'&&row.slice(1,4).every(Number.isFinite)&&Array.isArray(row[5]))m.rig.panels[i]=row
+  }
   let skip=k=>m.skipped[k]=(m.skipped[k]||0)+1;
   const ids=new Map(),wheelRows=[...section('pressureWheels',true),...section('wheels',true)];
   const xyz=(p)=>['x','y','z'].map(k=>finite(value(p?.[k])));
@@ -249,9 +259,17 @@ function assemble(db,model,config='',allow=true){
     let p=[r.posX,r.posY,r.posZ].map(x=>finite(x,NaN));
     if(r.id==null||!p.every(Number.isFinite)){skip('nodes');continue}
     let off=xyz(r.nodeOffset), move=xyz(r.nodeMove);off[0]*=Math.sign(p[0]);
-    node(r.id,plus(plus(p,off),move),finite(r.nodeWeight,10),finite(r.frictionCoef,0.65),r.collision!==false&&r.staticCollision!==false,r.selfCollision===true,-1,0,r.fixed);
+    const index=node(r.id,plus(plus(p,off),move),finite(r.nodeWeight,10),finite(r.frictionCoef,0.65),r.collision!==false&&r.staticCollision!==false,r.selfCollision===true,-1,0,r.fixed);
+    const n=m.nodes[index];
+    if(rig.glazing?.[r.id])n.glass=rig.glazing[r.id];
+    n.groups=[r._part,...array(r.group)].filter(k=>typeof k==='string').slice(0,12);
+
   }
   if(!m.nodes.length)throw Error('This selection has no physical nodes');
+  const camera=section('camerasInternal').find(r=>/driver/i.test(r.type||r.name||''));
+  if(camera&&ids.has(camera.idCam||camera.idRef))m.rig.eye=ids.get(camera.idCam||camera.idRef);
+  const ref=section('refNodes')[0];
+  if(ref&&[ref.ref,ref.left,ref.back].every(v=>ids.has(v)))m.rig.ref=[ref.ref,ref.left,ref.back].map(v=>ids.get(v));
   m.fixed=m.nodes.filter(n=>n.fixed).length;
   for(let i=0;i<m.nodes.length;i++)if((i<m.fixed)!==m.nodes[i].fixed)throw Error('Conflicting fixed-node definitions');
   const links=new Map(),key=(a,b)=>Math.min(a,b)*4001+Math.max(a,b);
@@ -349,7 +367,7 @@ function assemble(db,model,config='',allow=true){
     while(dev&&!seen.has(dev.name)){
       seen.add(dev.name);const p={...profile[dev.name],...dev};
       if(p.breakTriggerBeam&&broken<0)broken=beamNames.get(p.breakTriggerBeam)??-1;
-      if(/differential/i.test(p.type))lock=p.diffType==='locked'?2:p.diffType==='lsd'?1:0;
+      if(!lock&&/differential/i.test(p.type))lock=p.diffType==='locked'?2:p.diffType==='lsd'?1:0;
       ratio*=finite(p.gearRatio,1);
       if(dev===eng){hit=true;break}
       dev=devices.get(dev.inputName)
@@ -410,6 +428,7 @@ function assemble(db,model,config='',allow=true){
     const [ratio,lock,broken]=drive(w.name);
     m.wheels.push({name:w.name,record:[a,b,first,n,start,n*8,radius,read('pressurePSI',30)*6894.757,read('brakeTorque',0),read('parkingTorque',0),ratio,lock,broken,ids.get(w.nodeArm)??-1,axis[0]>=0?1:-1]})
   }
+  if(rig.mesh==='monster-v1'&&m.wheels.length===4&&['ch1','ch3','ch94','ch95','roofL','roofR','fc21','fc22'].every(id=>ids.has(id)))m.rig.mesh=rig.mesh;
   m.notes=[...warnings];m.groups=[...groups.keys()];
   if(m.tris.length>32768||m.slides.length>512||m.bars.length>2048||m.act.length>1024)throw Error('Assembly exceeds compiled limits');
   if(!allow&&(Object.keys(m.skipped).some(k=>k!=='optional beams')||m.notes.length))throw Error('Unresolved import details • '+[...m.notes,...Object.keys(m.skipped)].join(', '));

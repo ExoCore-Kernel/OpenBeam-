@@ -1,6 +1,7 @@
 /* DriveLab. Independent extensions around the structural kernel.
  * The constants for tyre contact and controller behaviour below are estimates.
  * Build this translation unit alone, with contraction disabled. */
+#define DRIVE_COMPENSATED
 #include "drive_core.c"
 #include "world.h"
 typedef DriveVec V;
@@ -12,7 +13,7 @@ typedef DriveVec V;
 #define ZERO ((V){0,0,0})
 static float clip(float v,float a,float b){return mn(mx(v,a),b);}
 static V unit(V a){return divide(a,mx(length(a),1e-12f));}
-typedef struct { float mu; int collision,self,wheel,kind; } Material;
+typedef struct { float mu; int collision,self,wheel,kind,glass; } Material;
 typedef struct { int a,b,c,collision;float drag;int wheel,link[3],inactive; } Face;
 typedef struct { int a,b,c;float spring,tol,strength;int capped,broken; } Rail;
 typedef struct { int id;float factor,in,out;int signal;float initial,state; } Actuator;
@@ -93,7 +94,11 @@ static int nt,nw,nbars,nrail,nact,nramp,nland,stage,self,nbase;
 static unsigned seen_breaks,wall_hits,self_hits,floor_hits,mesh_hits;
 static float wall,kg;
 static float gstep;
-typedef struct {int bit,a,b;float min2,max2;} Mount;
+static int substeps;
+static V impact_sum;
+static float pulse,contact_age[N],closing[N],road_speed;
+static int last_surface[N];
+typedef struct {int bit,a,b;float min2,max2,dwell;int local[24],count;} Mount;
 static Mount mounts[120];
 static int nmount,failed;
 static float coolant,watts[4],weight[4],work[4],vertical[4],shock;
@@ -101,7 +106,17 @@ int lab_watch(int bit,int a,int b,float fraction){
  if(stage!=2||bit<0||bit>=16||a<0||a>=s.nn||b<0||b>=s.nn||nmount>=120||!(fraction>0&&fraction<1))return -1;
  V d=sub(nd[a].p,nd[b].p);float r=dot(d,d);
  if(r<.0001f)return -1;
- mounts[nmount++]=(Mount){1<<bit,a,b,(1-fraction)*(1-fraction)*r,(1+fraction)*(1+fraction)*r};
+ Mount *m=mounts+nmount++;
+ m->bit=1<<bit;m->a=a;m->b=b;m->min2=(1-fraction)*(1-fraction)*r;m->max2=(1+fraction)*(1+fraction)*r;
+ m->count=0;m->dwell=0;
+ /* Cache nearby body nodes at rest so a lateral hit cannot break both
+    lamps or transmit a fictitious local impact across the whole car. */
+ m->local[m->count++]=a;m->local[m->count++]=b;
+ for(int k=0;k<s.nn&&m->count<24;k++){
+   if(k==a||k==b||mats[k].wheel>=0)continue;
+   V x=sub(nd[k].p,nd[a].p),y=sub(nd[k].p,nd[b].p);
+   if(mn(dot(x,x),dot(y,y))<.31f)m->local[m->count++]=k;
+ }
  return 0;
 }
 int lab_fail(int bits){
@@ -114,12 +129,28 @@ static void monitor(void){
  for(int i=0;i<nmount;i++){
    Mount *m=mounts+i;if(failed&m->bit)continue;
    V d=sub(nd[m->a].p,nd[m->b].p);float v=dot(d,d);
-   if(v<m->min2||v>m->max2)lab_fail(m->bit);
+   float dt=8*s.dt;
+   if(v>=m->min2&&v<=m->max2){m->dwell=mx(0,m->dwell-2*dt);continue;}
+   float local=0;
+   for(int k=0;k<m->count;k++){
+     int id=m->local[k];
+     if(contact_age[id]>0)local=mx(local,closing[id]);
+   }
+   int engine=m->bit==1,rad=m->bit==2,front=m->bit==4,glass=m->bit>=4&&m->bit<256;
+   /* Require sustained crush plus a real impulse. Thermal and manual
+      failures use lab_fail directly and are independent of crash sensors. */
+   int severe=engine?(pulse>7.8f&&local>6.f):rad?(pulse>3.5f&&local>3):
+      front?(pulse>5.1f||local>5.5f):glass?(local>4.3f):(local>1.9f);
+   if(!severe){m->dwell=0;continue;}
+   m->dwell+=dt;
+   if(m->dwell>=(engine?.006f:glass?.0025f:.002f))lab_fail(m->bit);
  }
 }
 float *lab_buffer(void){return in;}
 int lab_begin(int nodes,int beams,int fixed,int hz,float gravity){
- stage=0;nmount=failed=0;coolant=88;shock=0;
+ stage=0;nmount=failed=0;coolant=88;shock=pulse=road_speed=0;impact_sum=ZERO;
+ if(hz<500||hz>100000)return -1;
+ substeps=(7999+hz)/hz;hz*=substeps;
  for(int i=0;i<4;i++)watts[i]=weight[i]=0;
  for(int i=0;i<5;i++)ctrl[i]=0;
  if(fixed<0||fixed>nodes||hz<500||hz>100000||drive_init(&s,nd,nodes,links,sequence,beams,hz,gravity))return -1;
@@ -127,6 +158,7 @@ int lab_begin(int nodes,int beams,int fixed,int hz,float gravity){
  wall_hits=self_hits=floor_hits=mesh_hits=seen_breaks=0;kg=0;
  for(int i=0;i<=beams;i++)family_broken[i]=0;
  for(int i=0;i<nodes;i++)for(int j=0;j<(nodes+7)/8;j++)nearby[i][j]=0;
+ for(int i=0;i<nodes;i++){position_error[i]=ZERO;contact_age[i]=closing[i]=0;last_surface[i]=-1;}
  gstep=0;stage=1;return 0;
 }
 static int idx(float x,int max){return x>=0&&x<max&&x==(float)(int)x;}
@@ -159,7 +191,7 @@ int lab_put(int kind,int i){
  case LAB_NODE:
    if(i>=s.nn||!(in[7]==-1||idx(in[7],W))||!idx(in[8],3)||nd[i].mass>0)return -2;
    if(drive_node(&s,i,get3(0),ZERO,in[3]))return -3;
-   mats[i]=(Material){clip(in[4],0,10),in[5]!=0,in[6]!=0,(int)in[7],(int)in[8]};
+   mats[i]=(Material){clip(in[4],0,10),in[5]!=0,in[6]!=0,(int)in[7],(int)in[8],idx(in[9],256)?((int)in[9]&252):0};
    kg+=in[3];nbase+=(in[7]<0);return 0;
  case LAB_BEAM:return record_beam(i);
  case LAB_FACE:
@@ -227,7 +259,7 @@ int lab_start(float speed,float lift,float wall_distance,int self_collision){
      w->spinInertia+=nd[i].mass*dot(d,d);
    }
  }
- wall=wall_distance;self=self_collision;wheel_hits=close_ticks=0;if(self)init_wells();
+ wall=wall_distance;self=self_collision;wheel_hits=close_ticks=0;init_wells();
  motor.current=motor.ngears?1:0;motor.av=motor.idle/RPM;
  boxes=0;
  for(int i=0;i<s.nn;i++)closeFaces[i].count=-1;
@@ -249,6 +281,9 @@ static void inflate(Wheel *w){
 int lab_puncture(int i){if(stage!=2||i<0||i>=nw)return -1;wheels[i].flat=1;return 0;}
 int lab_impulse(int i,float x,float y,float z){
  V j={x,y,z};if(stage!=2||i<s.first_dynamic||i>=s.nn||!valid_vec(j))return -1;
+ float speed=length(j)/nd[i].mass;
+ if(mats[i].glass&&speed>5.5f)lab_fail(mats[i].glass);
+ closing[i]=speed;contact_age[i]=.12f;
  nd[i].v=add(nd[i].v,divide(j,nd[i].mass));return 0;
 }
 
@@ -277,7 +312,7 @@ static void power(int request){
  if(count)avg/=count;
  float rpm=motor.av*RPM,throttle=ctrl[1];
  if((failed&2)&&!(failed&1)){
-   coolant+=s.dt*(.72f+4.5f*throttle);
+   coolant+=s.dt*(.09f+.56f*throttle);
    throttle*=clip(1-(coolant-102)*.025f,.38f,1);
    if(coolant>=124)lab_fail(1);
  }
@@ -345,7 +380,9 @@ static void actuate(void){
  }
  for(int i=0;i<nact;i++){
    Actuator *a=hyd+i;
-   float delta=ctrl[a->signal]*a->factor-a->state;
+   float command=ctrl[a->signal];
+   if(!a->signal)command/=1+.0048f*road_speed*road_speed;
+   float delta=command*a->factor-a->state;
    a->state+=clip(delta,-s.dt*a->in,s.dt*a->out);
    if(!links[a->id].broken)links[a->id].rest=a->initial*(1+a->state);
  }
@@ -530,7 +567,14 @@ static void road(int i,V n,float depth,float mu){
  if(m->kind==2 && m->wheel>=0 && m->wheel<4 && n.z>.15f){
     work[m->wheel]+=limit*dot(slip,slip);vertical[m->wheel]+=normalForce*n.z;
  }
- if(m->wheel<0&&normalForce>0)shock=mx(shock,-vn);
+ if(normalForce>0){
+   if(m->glass&&-vn>5.5f)lab_fail(m->glass);
+   impact_sum=add(impact_sum,mul(n,normalForce*s.dt/mx(kg,1)));
+   if(m->wheel<0){
+     shock=mx(shock,-vn);
+     if(-vn>1.5f){closing[i]=mx(-vn,contact_age[i]>0?closing[i]:0);contact_age[i]=.13f;}
+   }
+ }
  if(m->wheel>=0)wheels[m->wheel].load+=normalForce*mx(0,n.z);
 }
 /* Sliding terrain window. Heights are in metres relative to the spawn
@@ -540,28 +584,42 @@ float *lab_field(float x,float y,float metres,float friction){
  if(!__builtin_isfinite(x)||!__builtin_isfinite(y)||!__builtin_isfinite(metres)||!__builtin_isfinite(friction)||metres<.01f)return 0;
  gx=x;gy=y;gstep=metres;grip=clip(friction,.01f,4);return grid;
 }
-static void field_contact(int i,V p,float skin){
+static int sample_field(V p,V *out,float *height){
  float x=(p.x-gx)/gstep,y=(p.y-gy)/gstep;
- if(!(x>=0&&x<255&&y>=0&&y<255))return;
+ if(!(x>=0&&x<255&&y>=0&&y<255))return 0;
  int a=(int)x,b=(int)y;float *h=grid+256*b+a; x-=a;y-=b;
- if(h[0]<-1.e6f||h[1]<-1.e6f||h[256]<-1.e6f||h[257]<-1.e6f)return;
+ if(h[0]<-1.e6f||h[1]<-1.e6f||h[256]<-1.e6f||h[257]<-1.e6f)return 0;
  float dx=x>y?h[1]-h[0]:h[257]-h[256],dy=x>y?h[257]-h[1]:h[256]-h[0];
- float z=h[0]+x*dx+y*dy;
- if(p.z>z+skin*4)return;
- V n=unit((V){-dx,-dy,gstep});
+ *height=h[0]+x*dx+y*dy;*out=unit((V){-dx,-dy,gstep});return 1;
+}
+static void field_contact(int i,V p,float skin){
+ V n;float z;
+ if(!sample_field(p,&n,&z)||p.z>z+skin*4)return;
  float d=(z-p.z)*n.z+skin;
  if(d>0){road(i,n,d,grip);mesh_hits++;}
 }
 static void faceContact(int i,V p,float skin,Terrain *t){
  float d=dot(t->normal,sub(p,t->p[0])),w[3];
  if(d>=skin||d<-.15f||!bary(p,t->p[0],t->p[1],t->p[2],w))return;
- road(i,t->normal,skin-d,t->mu);mesh_hits++;
+ /* Reject the far side of a thin obstacle. A new triangle can accept an
+    incoming node only from the front, or as a continuation across an edge. */
+ int prev=last_surface[i],id=(int)(t-land);
+ if(d<-.002f&&prev!=id){
+   float old=d-dot(nd[i].v,t->normal)*s.dt;
+   if(old<-.002f&&(prev<0||dot(land[prev].normal,t->normal)<.85f))return;
+ }
+ last_surface[i]=id;
+ road(i,t->normal,mn(skin-d,.045f),t->mu);mesh_hits++;
 }
 /* Each list covers a 50 cm cube with an extra 15 cm on each side.
    Overflow uses direct traversal without dropping a contact. */
 static void staticContact(int i,V p,float skin){
  Proximity *c=closeFaces+i;
  V move=sub(p,c->p);
+ if(last_surface[i]>=0){
+   Terrain *t=land+last_surface[i];
+   if(ab(dot(t->normal,sub(p,t->p[0])))>.16f)last_surface[i]=-1;
+ }
  if(c->count>=0&&ab(move.x)<.25f&&ab(move.y)<.25f&&ab(move.z)<.25f){
   for(int j=0;j<c->count;j++)faceContact(i,p,skin,land+c->ids[j]);
   return;
@@ -581,13 +639,60 @@ static void staticContact(int i,V p,float skin){
   }
  }
 }
+/* An air tyre has a continuous contact patch. Sampling only its discrete
+   vertices makes the effective radius oscillate once per ray, and launches
+   the car on smooth roads. Apply patch loads to the tread, not the chassis.
+   Rim strikes and obstacle contacts still use the individual nodes. */
+static int tyre_patch(int j){
+ Wheel *w=wheels+j;WheelWell *g=wells+j;
+ V axle=axis(w),c=add(centre(w),mul(axle,g->offset*w->sign)),n={0,0,1};
+ float h=0,mu=1;
+ if(gstep>0){if(!sample_field(c,&n,&h))return 0;mu=grip;}
+ float tilt=dot(axle,n),flat=w->flat?.77f:1.f;
+ if(ab(tilt)>.72f)return 0;
+ float radius=w->radius*flat,reach=radius*sq(mx(0,1-tilt*tilt))+.56f*g->half*ab(tilt);
+ float depth=reach-(c.z-h)*n.z;
+ if(depth<=0)return 1;
+ int a=w->first+w->rays,b=a+2*w->rays;
+ /* Use the velocity at exactly the points where friction acts. The
+    spindle velocity has a phase lag through the spokes and feeds energy
+    back into the wheel when used as a tread velocity. */
+ float weights[128],sum=0;
+ for(int i=a;i<b;i++){
+   V q=sub(nd[i].p,c);
+   float t=mx(0,1.f-(dot(q,n)+reach)/(.15f*w->radius));
+   weights[i-a]=t*t;sum+=t*t;
+ }
+ if(sum<.001f)return 0;
+ V v=ZERO;float inverse=0;
+ for(int i=a;i<b;i++)if(weights[i-a]>0){
+   float q=weights[i-a]/sum;
+   v=add(v,mul(nd[i].v,q));inverse+=q*q/nd[i].mass;
+ }
+ float vn=dot(n,v),k=clip(278000.f*(w->pressure/193000.f)*flat,85000,420000);
+ float damper=.58f*sq(k*clip(kg/nw,60,1350));
+ float loadN=clip(k*depth-damper*vn,0,kg*65.f/nw);
+ if(loadN<=0)return 1;
+ V slip=sub(v,mul(n,vn));
+ float smooth=.15f+.012f*ab(w->omega*radius);
+ float friction=mn(mu*mats[a].mu*loadN/sq(dot(slip,slip)+smooth*smooth),.65f*s.hz/inverse);
+ V f=sub(mul(n,loadN),mul(slip,friction));
+ for(int i=a;i<b;i++)if(weights[i-a]>0)load(i,mul(f,weights[i-a]/sum));
+ w->load+=loadN;
+ if(j<4){work[j]+=friction*dot(slip,slip);vertical[j]+=loadN*n.z;}
+ if(gstep>0)mesh_hits++;else floor_hits++;
+ return 1;
+}
 static void contact(void){
- for(int j=0;j<nw;j++)wheels[j].load=0;
+ int patch[W];
+ for(int j=0;j<nw;j++){wheels[j].load=0;patch[j]=tyre_patch(j);}
  for(int i=s.first_dynamic;i<s.nn;i++){
-   if(!mats[i].collision)continue;
+   if(!mats[i].collision||(mats[i].glass!=4&&(mats[i].glass&failed)))continue;
    V p=nd[i].p;float skin=mats[i].kind==2?.004f:.009f;
-   if(gstep>0)field_contact(i,p,skin);else if(p.z<skin){road(i,(V){0,0,1},skin-p.z,1);floor_hits++;}
-   if(wall>0&&p.y<skin-wall){road(i,(V){0,1,0},skin-p.y-wall,.55f);wall_hits++;}
+   if(mats[i].kind!=2||mats[i].wheel<0||!patch[mats[i].wheel]){
+     if(gstep>0)field_contact(i,p,skin);else if(p.z<skin){road(i,(V){0,0,1},skin-p.z,1);floor_hits++;}
+   }
+   if(wall>0&&ab(p.x)<24+skin&&p.z<1.97f+skin&&p.y<skin-wall&&p.y> -wall-.66f){road(i,(V){0,1,0},skin-p.y-wall,.55f);wall_hits++;}
    if(boxes)staticContact(i,p,skin);
  }
  int period=(int)mx(1,s.hz/2000);
@@ -616,18 +721,29 @@ int lab_step(int ticks,float throttle,float steering,float brake,float park,int 
     !__builtin_isfinite(brake)||!__builtin_isfinite(park))return -1;
  ctrl[0]=clip(steering,-1,1);ctrl[1]=clip(throttle,0,1);ctrl[2]=clip(brake,0,1);ctrl[3]=clip(park,0,1);
  if(!s.steps){nsort=0;for(int i=s.first_dynamic;i<s.nn;i++)if(mats[i].self)sorted[nsort++]=i;}
+ ticks*=substeps;
  for(int tick=0;tick<ticks;tick++){
    drive_integrate(&s);
    for(int i=0;i<s.first_dynamic;i++)nd[i].f=ZERO;
    for(int j=0;j<4;j++)work[j]=vertical[j]=0;
    shock*=1-18*s.dt;
+   impact_sum=mul(impact_sum,1-8*s.dt);
    contact();
+   pulse=mx(pulse*(1-5*s.dt),length(impact_sum));
    for(int j=0;j<4;j++){
      float blend=mn(1,40*s.dt);
      watts[j]+=blend*(work[j]-watts[j]);
      weight[j]+=blend*(vertical[j]-weight[j]);
    }
-   if(!(s.steps&7))monitor();
+   if(!(s.steps&7)){
+     V speed=ZERO;
+     for(int i=0;i<s.nn;i++){
+       speed=add(speed,mul(nd[i].v,nd[i].mass));
+       if(contact_age[i]>0)contact_age[i]-=8*s.dt;
+     }
+     road_speed=sq(speed.x*speed.x+speed.y*speed.y)/mx(1,kg);
+     monitor();
+   }
    actuate();hinge_forces();drive_forces(&s);damage();
    for(int i=0;i<nw;i++)inflate(wheels+i);
    power(gear);aero();
@@ -658,7 +774,7 @@ float *lab_status(void){
  state[10]=(float)s.broken;state[11]=(float)wall_hits;state[12]=(float)self_hits;state[13]=(float)floor_hits;
  state[20]=(float)failed;state[21]=coolant;state[22]=shock;state[23]=mx(ctrl[2],ctrl[3]);
  for(int j=0;j<4;j++){state[24+j]=.001f*watts[j];state[28+j]=weight[j];}
- state[14]=kg;state[15]=lowest;state[16]=(float)s.steps;state[17]=(float)mesh_hits;state[18]=motor.torque;state[19]=s.energy;
+ state[14]=kg;state[15]=lowest;state[16]=(float)s.steps/substeps;state[17]=(float)mesh_hits;state[18]=motor.torque;state[19]=s.energy;
  for(int j=0;j<nw;j++){
    Wheel *w=wheels+j;float *o=state+32+8*j;
    o[0]=w->omega;o[1]=w->psi;o[2]=w->torque;o[3]=w->load;o[4]=(float)w->flat;

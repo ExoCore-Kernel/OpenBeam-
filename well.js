@@ -26,7 +26,15 @@ function place(w,r,pose,inv){
  }
  if(!x.lengthSq())x.set(1,0,0);
  x.multiplyScalar(w.sign);
- let y=at(w.k).sub(c),z=new V().crossVectors(x,y).normalize();
+ // Fit a full ring rather than letting one bent spoke control wheel roll.
+ let y=new V(),side=new V();
+ for(let j=0;j<w.n;j++){
+   const theta=j*2*Math.PI/w.n;
+   p.fromArray(pose,6*(w.k+j)).sub(ra);
+   y.addScaledVector(p,Math.cos(theta));side.addScaledVector(p,Math.sin(theta));
+ }
+ y.addScaledVector(side.cross(x),w.sign);
+ let z=new V().crossVectors(x,y).normalize();
  if(z.lengthSq()<1e-8)z.crossVectors(x,Math.abs(x.z)<.98?new V(0,0,1):new V(0,1,0)).normalize();
  y.crossVectors(z,x);
  r.position.copy(c);r.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));

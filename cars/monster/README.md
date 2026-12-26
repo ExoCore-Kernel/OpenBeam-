@@ -4,6 +4,8 @@ This OpenBeam adaptation uses the [Monster Supercar BeamNG.drive mod by Régis M
 
 [Source ZIP](source.zip) contains the original inputs used here, including the JBeam definitions, configuration, metadata, licence and the compressed COLLADA model in supercar.7z. The build uses its own paint, glass, lights and wheels. It needs no assets from a BeamNG.drive installation.
 
+On 26 December 2026 OpenBeam added paired steering actuators, glass contact nodes, driver seating and component bindings to this adaptation.
+
 ## Rebuild the car
 
 Run these commands in the repository root with Node.js 22+ and Python 3. Use a virtual environment for the Python packages.
