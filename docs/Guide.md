@@ -23,7 +23,7 @@ Keep self-collision enabled for wheel and chassis contact. The visual mesh also 
 
 ## Import vehicles
 
-Use **Import → Vehicle** to select a vehicle ZIP, or select JBeam files with a matching .pc configuration. Include the matching common.zip when the car references shared wheels, tyres or brakes. These files are usually under BeamNG.drive/content/vehicles in a local installation. A .pc file alone has no chassis. The [RM Monster example](../cars/monster/RM-Monster.zip) can be imported without shared parts.
+Use **Import → Vehicle** to select a vehicle ZIP, or select JBeam files with a matching .pc configuration. Include the matching common.zip when the car references shared engines, transmissions, wheels, tyres or brakes. If the selected engine is missing and a differential is connected, preview mode can use an estimated engine and gearbox. The garage labels this estimate. Use **Import → Add shared parts** to add the matching archive. These files are usually under BeamNG.drive/content/vehicles in a local installation. A .pc file alone has no chassis. The [RM Monster example](../cars/monster/RM-Monster.zip) can be imported without shared parts.
 
 Check **Workshop → Import report** for missing parts, skipped rows and estimates. The detailed painted shell is specific to the bundled Monster. Other cars use their nodes, beams and triangles in the 3D view. The importer reads reference nodes and component groups when available. Driver position and lamp locations can be estimates. For explicit seat, glass, damage and hinge bindings, see the optional openBeam section in [the example builder](../cars/monster/compile.js). The importer does not implement arbitrary vehicle meshes, all JBeam modifiers, proprietary controllers or every powertrain layout. Configuration changes restore the selected vehicle settings.
 
@@ -31,7 +31,7 @@ Check **Workshop → Import report** for missing parts, skipped rows and estimat
 
 Use **Import → Map** with a local level ZIP or .ter terrain. Look under BeamNG.drive/content/levels for installed levels. A complete archive provides placement information, textures and scenery that a bare heightfield lacks.
 
-The reader handles one v7–9 TerrainBlock, surface heights, holes, spacing and supported spawns. Some older GridMap archives also load static COLLADA obstacles, selected DDS textures and road markings. Map versions vary. Mesh-only levels, traffic, scripts and full scene reproduction are unsupported. Terrain grip is uniform and ocean water is visual. Reset if you drive beyond the imported area. [Slate Pass](../tests/slate-results.txt) provides a small terrain test.
+The reader handles one v7–9 TerrainBlock, surface heights, holes, spacing and supported spawns. GridMap supports static COLLADA obstacles placed by level JSON or legacy .mis files, selected DDS textures and road markings. Check the shape count in **Maps**. If it says **Terrain only**, select the complete level ZIP containing scene files and .dae shapes. Choose **GridMap · Jump lane** when available to start facing the ramps. Map versions vary. Mesh-only levels, traffic, scripts and full scene reproduction are unsupported. Terrain grip is uniform and ocean water is visual. Reset if you drive beyond the imported area. [Slate Pass](../tests/slate-results.txt) provides a small terrain test.
 
 ## Lua and installed-game bridge
 

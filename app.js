@@ -27,10 +27,16 @@ $('mapin').onchange=safe(async e=>{
  pause();const t=await readMap(items);t.title=(items.find(f=>/\.zip$/i.test(f.name))?.name||t.name).replace(/\.(ter|zip)$/i,'').replaceAll('_',' ');
  installMap(t);if(!maps.includes(t))maps.push(t)
 });
+function mapSurface(t){
+ if(!t.grid)return t.ocean?'Terrain and ocean':'Terrain only';
+ const g=t.grid;
+ if(!g.instances)return g.records?'Terrain only · No matching DAE shapes. Import the full level ZIP.':'Terrain only · No object placements found. Import the full level ZIP.';
+ return g.instances+' shapes · '+(g.faces?'Static collision':'No shape collision')+(g.missed?' · '+g.missed+' skipped':'')
+}
 function installMap(t){
  terrain=t;
  options('spawn',t.spawns.map((v,i)=>[i,v.name]),0);$('spawn').classList.remove('hide');
- say('mapinfo',t.name+'  ·  '+t.n+'²  ·  '+t.step+' m spacing'+t.details+(t.grid?' · GridMap static collision · scenery partial.':t.ocean?' · Scenic ocean and rocks. Terrain collision only.':' · Terrain only. Mesh scenery and water excluded.')+(t.notes?' '+t.notes+' scene records skipped.':''));
+ say('mapinfo',t.name+'  ·  '+t.n+'²  ·  '+t.step+' m spacing'+t.details+' · '+mapSurface(t)+(t.notes?' · '+t.notes+' scene records skipped.':''));
  view.reset();if(t.grid)Object.assign(view,require("./route").camera(0));if(capture)loadCar();else reset();
 }
 $('spawn').onchange=safe(()=>reset());
@@ -44,7 +50,7 @@ function selectConfig(){
 }
 function choose(next){
  const optionsList=next?Object.keys(next.models).map(id=>[id,next.info[next.models[id]]?.Name||id]):[['rm_monster','RM Monster Supercar · 5 presets']];
- if(!optionsList.length)throw Error('No main vehicle found. Use Add parts to add a shared ZIP to an imported vehicle. '+(next?.notes[0]||''));
+ if(!optionsList.length)throw Error(next?.notes.length?'Could not load the main vehicle. '+next.notes[0]:'Select the full vehicle ZIP. You can select common.zip alongside it for shared parts.');
  db=next;options('model',optionsList);selectConfig()
 }
 function loadCar(){
@@ -374,11 +380,11 @@ function info(){
  options('specSelect',Array.from($('config').options,x=>[x.value,variantName(x.value)]),$('config').value);
  $('paintSet').hidden=!sporty;
  Array.from($('colours').children).forEach((el,i)=>el.setAttribute('aria-pressed',paint===i));
- say('carDetail',$('importState').textContent+(sporty?'':' · Structural view')+(db&&m.missing.length?' · '+m.missing.length+' missing parts. See Workshop.':''));
+ say('carDetail',$('importState').textContent+(sporty?'':' · Structural view')+(m.engine.estimated?' · Estimated engine and gearbox. Add common.zip in Import for the selected parts.':db&&m.missing.length?' · '+m.missing.length+' missing parts. See Workshop.':''));
  $('tracks').replaceChildren(...maps.map((t,i)=>{
    const b=doc.createElement('button');b.className='rowChoice';b.dataset.course=i;b.setAttribute('aria-pressed',t===terrain);
    const name=doc.createElement('span'),detail=doc.createElement('small'),mark=doc.createElement('b');
-   name.textContent=mapTitle(t);detail.textContent=t===pad?'Slalom, jumps and braking straight':t===null?'Open space for acceleration tests':(t.grid?'Static collision · ': 'Terrain · ')+t.n+' × '+t.n+' · '+t.spawns.length+' start points';
+   name.textContent=mapTitle(t);detail.textContent=t===pad?'Slalom, jumps and braking straight':t===null?'Open space for acceleration tests':mapSurface(t)+' · '+t.n+' × '+t.n+' · '+t.spawns.length+' start points';
    name.append(detail);mark.textContent=t===terrain?'✓':'›';b.append(name,mark);
    b.onclick=safe(()=>{if(terrain===t)return;if(i<2)$(i?'flat':'pad').click();else installMap(t);selected();info()});return b
  }));
@@ -447,6 +453,10 @@ async function intake(target,list){
     choose(fresh);carDB=fresh;files=carFiles=next;
   }
   selected();menuMsg=list[0].name+' loaded';finishLoad();openPage(target==='mapin'?'maps':'garage');
+  if(target==='mapin'){
+   $('tracks').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+   if(terrain.grid&&!terrain.grid.instances)signal(mapSurface(terrain))
+  }
  }catch(e){
   finishLoad();
   if(before!==sim||oldDb!==db||oldMap!==terrain||m?.config!==oldConfig){
@@ -467,7 +477,8 @@ $('start').onclick=safe(async()=>{
  loadScreen('Loading drive',mapTitle(terrain),vehicleName()+'   /   '+variantName($('config').value)+'   /   '+m.nodes.length+' nodes');
  try{
   await delay(130);
-  reset();view.reset();setChase(false);Object.assign(view,{az:1.14,el:.24,lift:.38,zoom:1.05});
+  reset();view.reset();setChase(false);
+  Object.assign(view,terrain?.grid?.instances?{az:Math.PI+.09,el:.24,lift:.53,zoom:.87}:{az:1.14,el:.24,lift:.38,zoom:1.05});
   sim.step(Math.round(sim.hz*.34),{park:1,brake:1});sync();
   inMenu=false;show();inMenu=true;
   await delay(460);finishLoad();enter();pause(true)

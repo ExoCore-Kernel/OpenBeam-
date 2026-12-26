@@ -4,32 +4,34 @@ const number=(x,d)=>Number.isFinite(+x)?+x:d, vec=x=>Array.isArray(x)?x.map(Numb
 function collect(x,blocks,spawns,roads){
   if(!x||typeof x!=='object')return;
   const type=x.class||x.className;
-  if(type==="TSStatic"&&x.shapeName)blocks.objects.push(x);
+  if(/^TSStatic$/i.test(type)&&typeof x.shapeName==='string')blocks.objects.push(x);
   if(type==='TerrainBlock'||x.terrainFile)blocks.push(x);
   if(/SpawnSphere|BeamNGVehicle|CameraBookmark|PlayerDropPoint/i.test(type)&&x.position)spawns.push({name:x.name||'Spawn '+(spawns.length+1),p:vec(x.position)});
   if(type==='DecalRoad'&&Array.isArray(x.nodes)){x.nodes.material=x.material;roads.push(x.nodes)}
-  for(const item of Array.isArray(x)?x:Object.values(x))if(item&&typeof item==='object'&&(!type||item===x.children||item===x.objects))collect(item,blocks,spawns,roads);
+  for(const item of Array.isArray(x)?x:Object.values(x))if(item&&typeof item==='object'&&(!type||item===x.children||item===x.childs||item===x.objects))collect(item,blocks,spawns,roads);
 }
 async function readMap(input){
  const list=[];
  for(let f of input){
-   if(/\.zip$/i.test(f.name))list.push(...await entries(f,true));
-   else list.push({name:f.name,text:()=>f.text(),data:async()=>new Uint8Array(await f.arrayBuffer())})
+   if(/\.zip$/i.test(f.name)){for(const file of await entries(f,true))list.push(file)}
+   else list.push({name:f.name,raw:f.size,text:()=>f.text(),data:async()=>new Uint8Array(await f.arrayBuffer())})
  }
  const blocks=[],points=[],roads=[];blocks.objects=[];
  let notes=0,budget=64000000;
- for(const file of list.filter(x=>/(items\.level\.json|main\.level\.json|\.mis)$/i.test(x.name))){
+ const scenes=list.filter(x=>/(?:^|\/)(?:items|main)\.level\.json$/i.test(x.name));
+ // Prefer the active scene over old .mis backups in upgraded archives.
+ for(const file of scenes.length?scenes:list.filter(x=>/\.mis$/i.test(x.name))){
   budget-=file.raw||0;if(budget<0){notes++;break}
   const text=await file.text();
   if(/\.mis$/i.test(file.name)){
-    for(const r of text.matchAll(/new\s+(TerrainBlock|SpawnSphere)\s*\(([^)]*)\)\s*\{([^}]*)\}/g)){
-      let o={class:r[1],name:r[2]};
-      for(const pair of r[3].matchAll(/(\w+)\s*=\s*"?([^";]+)"?\s*;/g))o[pair[1]]=pair[2];
+    for(const r of text.matchAll(/\bnew\s+(TerrainBlock|SpawnSphere|TSStatic)\s*\(([^)]*)\)\s*\{([^{}]*)\}/g)){
+      const o=Object.assign(Object.create(null),{class:r[1],name:r[2]});
+      for(const pair of r[3].matchAll(/\b(\w+)\s*=\s*(?:"([^"]*)"|([^;"]+))\s*;/g))o[pair[1]]=(pair[2]??pair[3]).trim();
       collect(o,blocks,points,roads);
     }
   }else{
     let obj;
-    try{obj=JSON.parse(text)}catch{}
+    try{obj=JSON.parse(text)}catch{try{obj=parse(text)}catch{}}
     if(obj)collect(obj,blocks,points,roads);
     else for(const line of text.split(/\r?\n/))if(line.trim())try{collect(parse(line),blocks,points,roads)}catch{notes++}
   }
@@ -109,7 +111,9 @@ async function readMap(input){
    }
   }catch(e){console.warn('Using single surface',e)}
  }
- if(/^gridmap[.]ter$/i.test(map.name)&&typeof DOMParser!=='undefined')await require('./grid').gridMap(map,list,blocks.objects);
+ if(/(?:^|\/)gridmap(?:[_ -]?v?\d+)?(?:\/|\.ter$)/i.test(field.name)&&typeof DOMParser!=='undefined'){
+   await require('./grid').gridMap(map,list,blocks.objects);
+ }
  map.spawn(0);return map;
 }
 module.exports={readMap};

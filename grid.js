@@ -64,34 +64,63 @@ function mesh(text){
    }
   }
  }
- if(!pos.every(Number.isFinite)||!col.every(Number.isFinite))throw Error('Invalid mesh data');
+ if(!pos.every(Number.isFinite)||!col.every(Number.isFinite)||!uv.every(Number.isFinite))throw Error('Invalid mesh data');
  return {pos:new Float32Array(pos),uv:new Float32Array(uv),col:new Float32Array(col)}
 }
+// Archives may have an extra enclosing folder, or start inside levels/...
+// Resolve only files in the selection. A short name must be unambiguous.
+const clean=s=>s.trim().toLowerCase().replace(/\\/g,'/').replace(/\/{2,}/g,'/').replace(/^(?:\.\/|\/)+/,'').replace(/\.cdae$/,'.dae');
+function shapeIndex(list){
+ const exact=new Map(),short=new Map();
+ const keys=p=>[p.match(/(?:^|\/)(levels\/.*)$/)?.[1],p.match(/(?:^|\/)(art\/.*)$/)?.[1],p.split('/').pop()].filter(Boolean);
+ for(const file of list)if(/\.dae$/i.test(file.name)){
+  const p=clean(file.name);exact.set(p,file);
+  for(const k of keys(p))short.set(k,short.has(k)?null:file)
+ }
+ return p=>exact.get(p)||keys(p).map(k=>short.get(k)).find(Boolean)
+}
+function vector(value,n){
+ const a=Array.isArray(value)?value.map(Number):String(value).trim().split(/[\s,]+/).map(Number);
+ return a.length===n&&a.every(Number.isFinite)?a:null
+}
+function placement(item){
+ const pos=vector(item.position??[0,0,0],3),scale=vector(item.scale??[1,1,1],3),m=new Matrix4();
+ if(!pos||!scale)return;
+ if(item.rotationMatrix!=null){
+  const r=vector(item.rotationMatrix,9);if(!r)return;
+  m.fromArray([r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1]);
+ }else if(item.rotation!=null){
+  const r=vector(item.rotation,4);if(!r)return;
+  if(r[3])m.makeRotationAxis(new Vector3(...r).normalize(),r[3]*Math.PI/180);
+ }
+ return m.setPosition(...pos).scale(new Vector3(...scale))
+}
 async function gridMap(map,list,objects){
- const index=new Map(list.map(e=>[e.name.toLowerCase(),e])),cache=new Map(),parts=[],faces=[];
+ const resolve=shapeIndex(list),cache=new Map(),parts=[],faces=[];
  let missed=0,used=0,instances=0,verts=0;
- const records=objects.filter(o=>/\/(?:gm_|rock_faces_)[^/]+\.dae$/i.test(o.shapeName)&&!o.hidden&&!/gm_ground\.dae$/i.test(o.shapeName));
+ const records=objects.filter(o=>/\.c?dae$/i.test(o.shapeName)&&!/^(true|1)$/i.test(o.hidden)&&!/(?:gm_ground\.c?dae$|[\\/](?:trees|groundcover)[\\/])/i.test(o.shapeName));
  const priority=o=>/rock_faces/i.test(o.shapeName)?2:Number(/oval|track|loop/i.test(o.shapeName));
  records.sort((a,b)=>priority(a)-priority(b));
  for(const item of records){
-  let path=item.shapeName.toLowerCase().replace(/^\//,''),file=index.get(path);if(!file){missed++;continue}
+  const file=resolve(clean(item.shapeName)),m=placement(item);
+  if(!file||!m){missed++;continue}
+  const path=clean(file.name);
   if(!cache.has(path)){
+   if(used+file.raw>64000000||file.raw>10000000){cache.set(path,null);missed++;continue}
    used+=file.raw;
-   if(used>64000000||file.raw>10000000){missed++;continue}
    try{cache.set(path,mesh(await file.text()))}catch(e){console.warn('Skipped',path,e.message);cache.set(path,null)}
   }
   const model=cache.get(path);
-  if(!model?.pos.length||!Array.isArray(item.position)||verts+model.pos.length>6500000){missed++;continue}
-  let R=item.rotationMatrix||[1,0,0,0,1,0,0,0,1],S=item.scale||[1,1,1];
-  const m=new Matrix4().fromArray([R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,...item.position,1]).scale(new Vector3(...S));
-  if(!m.elements.every(Number.isFinite)){missed++;continue}
+  if(!model?.pos.length||verts+model.pos.length>6500000){missed++;continue}
   const p=model.pos.slice(),v=new Vector3();for(let i=0;i<p.length;i+=3)v.fromArray(p,i).applyMatrix4(m).toArray(p,i);
   let bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
   for(let i=0;i<p.length;i++){let j=i%3;bounds[j]=Math.min(bounds[j],p[i]);bounds[j+3]=Math.max(bounds[j+3],p[i])}
+  const c=/^none$/i.test(item.collisionType)?null:model.col.length?model.col:model.pos;
+  if(c&&faces.length+c.length/9>245760){missed++;continue}
   parts.push({p,uv:model.uv,bounds,path});verts+=p.length;instances++;
-  if(item.collisionType==='None')continue;
-  const c=model.col.length?model.col:model.pos,ab=new Vector3(),ac=new Vector3(),a=new Vector3();
-  for(let i=0;i<c.length&&faces.length<245760;i+=9){
+  if(!c)continue;
+  const ab=new Vector3(),ac=new Vector3(),a=new Vector3();
+  for(let i=0;i<c.length;i+=9){
    a.fromArray(c,i).applyMatrix4(m);ab.fromArray(c,i+3).applyMatrix4(m);ac.fromArray(c,i+6).applyMatrix4(m);
    const row=[a.x,a.y,a.z,ab.x,ab.y,ab.z,ac.x,ac.y,ac.z,1];
    if(ab.sub(a).cross(ac.sub(a)).lengthSq()>1e-10)faces.push(row)
@@ -103,15 +132,15 @@ async function gridMap(map,list,objects){
   const entry=list.find(e=>e.name.toLowerCase().endsWith('/'+name+'.dds'));
   if(entry&&entry.raw<8000000)try{tex[id]=await entry.data()}catch(e){missed++}
  }
- map.grid={parts,tex,missed,faces:faces.length,instances};
- map.details+=' · '+instances+' static shapes · '+faces.length.toLocaleString()+' collision triangles';
+ map.grid={parts,tex,missed,faces:faces.length,instances,records:records.length};
+ map.details+=' · '+faces.length.toLocaleString()+' collision triangles';
  map.localOrigin=()=>[map.sx*map.step+map.position[0],map.sy*map.step+map.position[1],map.base+map.position[2]];
  map.collider=()=>{
   const [x,y,z]=map.localOrigin();
   return faces.map(f=>[f[0]-x,f[1]-y,f[2]-z,f[3]-x,f[4]-y,f[5]-z,f[6]-x,f[7]-y,f[8]-z,1])
  };
  const posts=[[3,76,'Jump lane'],[-21,-122,'High ramp'],[7,68,'Low ramp'],[48,-19,'South jump'],[90,388,'North ramp']];
- if(parts.some(p=>p.path.endsWith('gm_ramp_01.dae'))){
+ if(parts.some(p=>p.path.endsWith('gm_ramp_01.dae')&&p.bounds[0]<=3&&p.bounds[3]>=3&&p.bounds[1]<0&&p.bounds[4]>-15)){
   map.spawns.unshift(...posts.map(([x,y,name])=>({name:'GridMap · '+name,x:Math.round((x-map.position[0])/map.step),y:Math.round((y-map.position[1])/map.step)})).filter(p=>map.sample(p.x,p.y)>-1e6))
  }
 }

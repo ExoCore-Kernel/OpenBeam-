@@ -41,7 +41,8 @@ async function entries(file,terrainArt=false){
       raw=wide(raw);compressed=wide(compressed);at=wide(at);
     }
     i=stop+u(i+32);
-    if(!(terrainArt&&/(?:terrains?\/[^/]+\.dds|(?:decals|shapes\/(?:misc|buildings|rocks))\/[^/]+\.(?:dae|dds))$/i.test(name))&&!/[.](?:jbeam|pc|json|lua|ter|mis)$/i.test(name)||/(^|\/)(__MACOSX|\.{1,2}\/|\._)/i.test(name))continue;
+    const art=terrainArt&&/\.(?:dae|dds)$/i.test(name);
+    if((!art&&!/[.](?:jbeam|pc|json|lua|ter|mis)$/i.test(name))||/(^|\/)(__MACOSX|\.{1,2}\/|\._)/i.test(name))continue;
     out.push({name,raw,async text(){return decode.decode(await this.data())},async data(){
       if(flags&1||![0,8].includes(method)||raw>(name.toLowerCase().endsWith(".ter")?300000000:16777216)||compressed>300000000)throw Error('Unsupported archive entry '+name);
       const h=new DataView((await read(at,30)).buffer);
@@ -55,13 +56,13 @@ async function entries(file,terrainArt=false){
   return out;
 }
 // JBeam's JSON dialect permits comments, trailing and missing commas.
-function parse(s){
+function parse(s,{vehicle=false,config=false}={}){
   let p=0;const fail=msg=>{throw Error(msg+' at line '+s.slice(0,p).split('\n').length)};
   function space(){
     while(p<s.length){
       if(/[\s,\uFEFF]/.test(s[p]))p++;
       else if(s.startsWith('//',p)){p=s.indexOf('\n',p+2);if(p<0)p=s.length}
-      else if(s.startsWith('/*',p)){p=s.indexOf('*/',p+2);if(p<0)fail('Unfinished comment');p+=2}
+      else if(s.startsWith('/*',p)){const end=s.indexOf('*/',p+2);if(end<0)fail('Unfinished comment');p=end+2}
       else break;
     }
   }
@@ -96,7 +97,19 @@ function parse(s){
     }
     return atom()
   }
-  let root=val(0);space();if(p!==s.length)fail('Trailing data');return root
+  let root=val(0);space();
+  // Some .pc files contain a legacy slot list followed by the current
+  // configuration. Use the complete newer record, including its variables.
+  if(config&&obj(root)&&s[p]==='{'){
+    const next=val(0);
+    if(!obj(next.parts))fail('Expected configuration parts');
+    root=next;space()
+  }
+  // Some legacy JBeam and PC exporters append redundant closing braces.
+  // Only tolerate these after parsing an entire, balanced vehicle object.
+  if(vehicle&&obj(root))while(s[p]==='}'){p++;space()}
+  if(p!==s.length)fail('Trailing data');
+  return root
 }
 async function library(files){
   let db={parts:dict(),configs:dict(),models:dict(),info:dict(),notes:[],files:0,scripts:0}, total=0;
@@ -109,7 +122,7 @@ async function library(files){
       if(!/\.(jbeam|pc)$/i.test(key)&&key!=='info.json')continue;
       total+=e.raw||e.size||0;if(total>150*1024*1024)throw Error('Too much vehicle text for this import');
       let x;
-      try{x=parse(await e.text())}catch(err){db.notes.push(key+' • '+err.message);continue}
+      try{x=parse(await e.text(),{vehicle:/\.(jbeam|pc)$/i.test(key),config:/\.pc$/i.test(key)})}catch(err){db.notes.push(key+' • '+err.message);continue}
       if(!obj(x)){db.notes.push('Skipped '+key);continue}
       if(/\.pc$/i.test(key)){db.configs[(car?car+'/':'')+key]={car,config:x};continue}
       if(key==='info.json'){db.info[car]=x;continue}
@@ -131,7 +144,9 @@ function configKeys(db,model){
 }
 function defaultConfig(db,model){
   const c=db.models[model], d=db.info[c]?.default_pc;
-  return configKeys(db,model).find(k=>k.split('/').pop()===d+'.pc')||''
+  if(!d)return '';
+  const file=String(d).replace(/\.pc$/i,'').toLowerCase()+'.pc';
+  return configKeys(db,model).find(k=>k.split('/').pop().toLowerCase()===file)||''
 }
 function *rows(section,defaults=dict()){
   let head;
@@ -184,6 +199,7 @@ function assemble(db,model,config='',allow=true){
   if(config&&!db.configs[config])throw Error('Unknown configuration '+config);
   const pc=db.configs[config]?.config||{}, chosen=pc.parts||pc, vars=Object.assign(dict(),pc.vars||{});
   const active=[], missing=new Set(), warnings=new Set(db.notes), seen=new Set(), wheelSlots=dict();
+  let missingEngine=false;
   const warn=s=>warnings.add(s);
   function value(x,v=vars){
     if(x==='FLT_MAX')return FMAX;
@@ -209,6 +225,7 @@ function assemble(db,model,config='',allow=true){
         const key=slot.name??slot.type??slot.slotType;if(!key)continue;
         let sub=chosen[key]??slot.default;
         if(obj(sub))sub=sub.chosenPart??sub.part??sub.name;
+        if(sub&&sub!=='none'&&!db.parts[sub]&&/(^|_)engine$/i.test(key))missingEngine=true;
         let extras=Object.assign(dict(),settings);
         for(const k of Object.keys(slot))if(!['type','name','default','description','allowTypes','denyTypes'].includes(k))extras[k]=slot[k];
         const m=key.match(/^wheel_([FR])(?:_|$)/i);if(m)wheelSlots[m[1].toUpperCase()]={...extras,id:sub};
@@ -265,7 +282,7 @@ function assemble(db,model,config='',allow=true){
     n.groups=[r._part,...array(r.group)].filter(k=>typeof k==='string').slice(0,12);
 
   }
-  if(!m.nodes.length)throw Error('This selection has no physical nodes');
+  if(!m.nodes.length)throw Error('No vehicle nodes found. Select the full vehicle ZIP and any required parts ZIPs together.'+(m.missing.length?' Missing '+m.missing[0]+'.':''));
   const camera=section('camerasInternal').find(r=>/driver/i.test(r.type||r.name||''));
   if(camera&&ids.has(camera.idCam||camera.idRef))m.rig.eye=ids.get(camera.idCam||camera.idRef);
   const ref=section('refNodes')[0];
@@ -361,15 +378,29 @@ function assemble(db,model,config='',allow=true){
     inertia:finite(engine.inertia,.16),friction:finite(engine.friction,10),dynamic:finite(engine.dynamicFriction,.02),reverse:ratios.find(x=>x<0)||-3,
     clutch:finite(profile.clutch?.lockTorque,480),electric:eng?.type==='electricMotor'};
   if(eng&&!torque.length)warn('Engine has no supported torque curve');
+  // Partial vehicle ZIPs can have the axles and differential but omit the
+  // shared engine and transmission. Only bridge a selected missing engine
+  // in preview mode, never an intentionally empty slot or an undriven axle.
+  if(allow&&missingEngine&&!eng&&!torque.length&&power.some(d=>d.type==='differential')){
+    m.engine.estimated=true;
+    m.engine.curve=[[0,100],[900,145],[3000,225],[4700,215],[6500,145]];
+    if(!gears.length)m.engine.gears=[3.6,2.1,1.4,1,.8,.65];
+    warn('Estimated powertrain. Add the matching common.zip to load the selected engine and gearbox.');
+  }
   if(eng&&power.some(p=>/turbo|supercharger|cvt|dct/i.test(p.type))||profile.turbocharger||profile.supercharger)warn('Forced induction or specialised shift behaviour requires game mode');
   function drive(name){
     let dev=power.find(p=>p.connectedWheel===name),ratio=1,lock=0,hit=false,broken=-1,seen=new Set();
+    let hasDiff=false;
     while(dev&&!seen.has(dev.name)){
       seen.add(dev.name);const p={...profile[dev.name],...dev};
       if(p.breakTriggerBeam&&broken<0)broken=beamNames.get(p.breakTriggerBeam)??-1;
-      if(!lock&&/differential/i.test(p.type))lock=p.diffType==='locked'?2:p.diffType==='lsd'?1:0;
+      if(/differential/i.test(p.type)){
+        hasDiff=true;
+        if(!lock)lock=p.diffType==='locked'?2:p.diffType==='lsd'?1:0;
+      }
       ratio*=finite(p.gearRatio,1);
       if(dev===eng){hit=true;break}
+      if(m.engine.estimated&&hasDiff&&!devices.has(dev.inputName)&&/^(transfercase|gearbox|clutch|mainEngine)$/i.test(dev.inputName)){hit=true;break}
       dev=devices.get(dev.inputName)
     }
     return [hit?ratio:0,lock,broken];
